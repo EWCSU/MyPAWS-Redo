@@ -176,6 +176,106 @@ async function loadAcademicProgress() {
         }
     }
 }
+async function loadRequirementOverview() {
+  const container = document.getElementById("degreeProgressChart");
 
+  if (!container) return;
+
+  try {
+    const response = await fetch("/api/student/audit-summary", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to load requirement statuses.");
+    }
+
+    const data = await response.json();
+    const requirements = data.audit?.requirements || [];
+
+    const counts = {
+      C: 0,
+      I: 0,
+      N: 0,
+      other: 0
+    };
+
+    for (const requirement of requirements) {
+      const status = String(
+        requirement.statusCode ?? ""
+      ).trim().toUpperCase();
+
+      if (status === "C" || status === "I" || status === "N") {
+        counts[status]++;
+      } else {
+        counts.other++;
+      }
+    }
+
+    const statuses = [
+      { label: "Completed", count: counts.C, color: "#377B65" },
+      { label: "Pending / In Progress", count: counts.I, color: "#E6B45E" },
+      { label: "Not Satisfied", count: counts.N, color: "#C2CAD5" },
+      { label: "Needs Verification", count: counts.other, color: "#8292A6" }
+    ];
+
+    container.replaceChildren();
+
+    if (!requirements.length) {
+      container.textContent = "No academic requirement records available.";
+      return;
+    }
+
+    const total = requirements.length;
+
+    const bar = document.createElement("div");
+    bar.style.cssText =
+      "display:flex;height:18px;border-radius:10px;" +
+      "overflow:hidden;background:#E2E8F0;margin:18px 0;";
+
+    for (const item of statuses) {
+      if (item.count === 0) continue;
+
+      const segment = document.createElement("div");
+      segment.style.width = `${(item.count / total) * 100}%`;
+      segment.style.background = item.color;
+      segment.title = `${item.label}: ${item.count} records`;
+
+      bar.appendChild(segment);
+    }
+
+    container.appendChild(bar);
+
+    for (const item of statuses) {
+      const row = document.createElement("p");
+      row.style.cssText =
+        "display:flex;align-items:center;gap:10px;margin:10px 0;";
+
+      const dot = document.createElement("span");
+      dot.style.cssText =
+        `width:12px;height:12px;border-radius:3px;` +
+        `background:${item.color};flex-shrink:0;`;
+
+      const label = document.createElement("span");
+      label.textContent = `${item.label}: ${item.count}`;
+
+      row.append(dot, label);
+      container.appendChild(row);
+    }
+
+    const totalLabel = document.createElement("p");
+    totalLabel.className = "field-label";
+    totalLabel.textContent =
+      `${total} academic requirement records in this summary.`;
+
+    container.appendChild(totalLabel);
+
+  } catch (error) {
+    console.error("Requirement overview error:", error);
+    container.textContent = "Requirement overview unavailable.";
+  }
+}
     loadDashboard();
     loadAcademicProgress();
+    loadRequirementOverview();
