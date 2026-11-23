@@ -17,6 +17,8 @@ function makeElement(tag, text, className = "") {
 }
 
 async function apiRequest(url, options = {}) {
+  const demoResult = await window.demoPlanner.request(url, options);
+  if (demoResult) return demoResult;
   const response = await fetch(url, {
     credentials: "same-origin",
     cache: "no-store",
@@ -269,6 +271,16 @@ function prefillPlannedCourse() {
 }
 
 prefillPlannedCourse();
+
+window.pawsAccountSession.then(account => {
+  if (!account?.demo) return;
+  const reset = $('resetDemoPlan'); reset.hidden = false;
+  reset.addEventListener('click', async () => {
+    if (!confirm('Reset this browser session to the starting demo plan?')) return;
+    try { await window.demoPlanner.reset(); cancelEditing(); await loadPlan(); $('message').textContent = 'Demo plan reset.'; }
+    catch (error) { $('message').textContent = error.message; }
+  });
+});
 
 loadPlan().catch(error => {
   console.error(error);

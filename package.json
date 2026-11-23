@@ -5,7 +5,16 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "demo:setup": "node scripts/setupDemo.js",
+    "demo:reset": "node scripts/resetDemo.js",
+    "test": "node --test tests/auditLogic.test.js tests/auditGpa.test.js tests/auditReview.test.js tests/studentAudits.test.js tests/demoFixture.test.js tests/demoSetup.test.js tests/demoAuth.test.js tests/demoAdmin.test.js tests/demoPlanner.test.js",
+    "test:demo": "node --test tests/demoFixture.test.js tests/demoSetup.test.js tests/demoAuth.test.js tests/demoAdmin.test.js tests/demoPlanner.test.js",
+    "test:demo:browser": "node --test tests/demoBrowser.test.js",
+    "demo:package": "node scripts/packageDemo.js",
+    "demo:start:hosted": "node scripts/startDemoDeployment.js",
+    "demo:verify:db": "node scripts/verifyDemoDatabase.js --apply",
+    "demo:verify:auth": "node scripts/verifyDemoAuth.js --apply"
   },
   "repository": {
     "type": "git",
@@ -35,6 +44,7 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
+    "playwright-core": "^1.65.1",
     "prisma": "^5.20.0"
   },
   "allowScripts": {

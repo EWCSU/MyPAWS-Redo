@@ -1,0 +1,45 @@
+# Creates NEW resources only. Never adopt the solo app or an existing service.
+services:
+  - type: web
+    name: mypaws-class-demo
+    runtime: node
+    region: oregon
+    plan: free
+    branch: feature/demo-environment
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npx prisma generate && node scripts/packageDemo.js
+    startCommand: node dist/demo-release/scripts/startDemoDeployment.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.11.1
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: DEMO_PUBLISH_CREDENTIALS
+        value: "true"
+      - key: DEMO_TRUST_PROXY_HOPS
+        value: "1"
+      - key: DEMO_DATABASE_WRITE_APPROVED
+        value: mypaws_redo_demo
+      - key: DEMO_DATABASE_URL
+        fromDatabase:
+          name: mypaws-demo-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_JWT_SECRET
+        generateValue: true
+      - key: DEMO_STUDENT_PASSWORD
+        generateValue: true
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+databases:
+  - name: mypaws-demo-db
+    databaseName: mypaws_redo_demo
+    user: mypaws_demo_owner
+    postgresMajorVersion: "16"
+    plan: free
+    region: oregon
+    ipAllowList: []

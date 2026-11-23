@@ -1,0 +1,97 @@
+// Load production handlers with an in-memory database and captured mail only.
+// No Prisma engine, PostgreSQL connection, or external email is used here.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createRequire } = require('node:module');
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const bcrypt = require('bcrypt');
+const { randomBytes } = require('node:crypto');
+const { identities, buildFixture } = require('../../demo/fixture');
+const runtime = require('../../demo/runtime');
+
+const password = `Synthetic9${randomBytes(16).toString('hex')}`;
+const hash = bcrypt.hash(password, 12);
+
+function load(relative, mocks) {
+  const file = path.join(__dirname, '../..', relative);
+  const original = createRequire(file);
+  const module = { exports: {} };
+  vm.compileFunction(fs.readFileSync(file, 'utf8'), ['require', 'module', 'exports', '__dirname', '__filename'],
+    { filename: file })(name => Object.hasOwn(mocks, name) ? mocks[name] : original(name), module, module.exports, path.dirname(file), file);
+  return module.exports;
+}
+
+function matches(row, where = {}) {
+  return Object.entries(where).every(([key, value]) => {
+    if (key === 'OR') return value.some(w => matches(row, w));
+    if (value && typeof value === 'object' && !(value instanceof Date)) {
+      if ('notIn' in value) return !value.notIn.includes(row[key]);
+      if ('gt' in value) return row[key] > value.gt;
+      if ('is' in value) return row[key] && matches(row[key], value.is);
+    }
+    return row[key] === value;
+  });
+}
+
+async function harness(t) {
+  const oldSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = randomBytes(32).toString('hex');
+  t.after(() => { if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
+  const fixture = buildFixture();
+  const state = Object.values(identities).map(identity => ({ ...identity, passwordHash: null,
+    failedLoginAttempts: 0, lockedUntil: null, sessionVersion: 0,
+    studentRecord: identity.role === 'STUDENT' ? fixture.student : null,
+    createdAt: new Date('2026-01-01T00:00:00Z') }));
+  state.push({ id: 'fictional-regular-user', email: 'regular@fictional.invalid', role: 'STUDENT',
+    sessionVersion: 0, failedLoginAttempts: 0, lockedUntil: null, studentRecord: { id: 'fictional-other-record' } });
+  for (const user of state) user.passwordHash = await hash;
+  const calls = { updates: 0, mail: [] };
+  const db = { user: {
+    findUnique: async ({ where }) => state.find(u => matches(u, where)) || null,
+    count: async ({ where }) => state.filter(u => matches(u, where)).length,
+    findMany: async ({ where }) => state.filter(u => matches(u, where)),
+    update: async ({ where, data }) => {
+      calls.updates++;
+      const user = state.find(u => matches(u, where));
+      for (const [key, value] of Object.entries(data)) user[key] = value?.increment ? user[key] + value.increment : value;
+      return user;
+    },
+    updateMany: async ({ where, data }) => {
+      const users = state.filter(u => matches(u, where));
+      for (const user of users) await db.user.update({ where: { id: user.id }, data });
+      return { count: users.length };
+    }
+  }, studentRecord: { count: async ({ where } = {}) => state.map(u => u.studentRecord).filter(s => s && matches(s, where)).length } };
+  let enabled = true;
+  const config = { secret: randomBytes(32).toString('hex') };
+  const mockedRuntime = { ...runtime, getDemoRuntime: () => enabled ? config : null };
+  const prismaMock = { PrismaClient: function () { return db; } };
+  const authMiddleware = load('middleware/requireAuth.js', { '@prisma/client': prismaMock, '../demo/runtime': mockedRuntime });
+  const mocks = { '@prisma/client': prismaMock, '../middleware/requireAuth': authMiddleware, '../demo/runtime': mockedRuntime,
+    '../utils/mailer': { sendVerificationCode: async (...args) => calls.mail.push(args),
+      sendPasswordResetLink: async (...args) => calls.mail.push(args) } };
+  const app = express();
+  app.use(express.json(), cookieParser());
+  app.use('/api/demo', load('routes/demo.js', mocks));
+  app.use('/api/auth', load('routes/auth.js', mocks));
+  app.use('/api/admin', load('routes/admin.js', mocks));
+  app.use('/api/mycaps', load('routes/mycaps.js', mocks));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+  async function request(url, { body, cookie, method = body ? 'POST' : 'GET', headers = {} } = {}) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+      method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    return { status: response.status, headers: response.headers, cookie: response.headers.get('set-cookie')?.split(';')[0],
+      body: await response.json().catch(() => null) };
+  }
+  const login = async (role = 'student') => request('/api/demo/login', { body: { email: identities[role].email, password } });
+  return { state, calls, config, request, login, password, setEnabled: value => { enabled = value; } };
+}
+
+module.exports = { harness };

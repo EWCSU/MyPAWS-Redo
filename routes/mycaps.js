@@ -8,6 +8,14 @@ const prisma = new PrismaClient();
 
 // All MyCAPS routes require authentication.
 router.use(requireAuth);
+// Demo edits live in sessionStorage, never in the shared database. Enforce this
+// independently of the browser UI, including future MyCAPS write endpoints.
+router.use((req, res, next) => {
+    if (req.demoSession && !['GET', 'HEAD'].includes(req.method)) {
+        return res.status(403).json({ error: 'Demo plans are edited only in this browser session.' });
+    }
+    next();
+});
 
 // Retrieve the logged-in student's academic plan.
 router.get("/", async (req, res) => {

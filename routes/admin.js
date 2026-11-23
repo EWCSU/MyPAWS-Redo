@@ -2,12 +2,15 @@
 const express = require("express");
 const { PrismaClient } = require("@prisma/client");
 const requireAuth = require("../middleware/requireAuth");
+const { restrictDemoAdmin } = require('../middleware/demoPolicy');
+const { identities, buildFixture } = require('../demo/fixture');
 
 const router = express.Router();
 const prisma = new PrismaClient();
 
 // Require a valid login session.
 router.use(requireAuth);
+router.use(restrictDemoAdmin);
 
 // Only administrators can access these routes.
 router.use(async (req, res, next) => {
@@ -46,17 +49,21 @@ router.get("/overview", async (req, res) => {
         const [students, admins, studentRecords] =
             await Promise.all([
                 prisma.user.count({
-                    where: { role: "STUDENT" }
+                    where: { role: "STUDENT", ...(req.demoSession ? identities.student : {}) }
                 }),
                 prisma.user.count({
-                    where: { role: "ADMIN" }
+                    where: { role: "ADMIN", ...(req.demoSession ? identities.admin : {}) }
                 }),
-                prisma.studentRecord.count()
+                prisma.studentRecord.count(req.demoSession ? { where: {
+                    id: buildFixture().student.id, userId: identities.student.id,
+                    studentNumber: buildFixture().student.studentNumber
+                } } : undefined)
             ]);
 
         res.set("Cache-Control", "no-store");
 
         return res.json({
+            readOnly: !!req.demoSession,
             overview: {
                 studentAccounts: students,
                 adminAccounts: admins,
@@ -79,7 +86,10 @@ router.get("/accounts", async (req, res) => {
         // Retrieve demonstration student accounts only.
         const users = await prisma.user.findMany({
             where: {
-                role: "STUDENT"
+                role: "STUDENT",
+                ...(req.demoSession ? { ...identities.student, studentRecord: { is: {
+                    id: buildFixture().student.id, studentNumber: buildFixture().student.studentNumber
+                } } } : {})
             },
             select: {
                 id: true,
@@ -117,6 +127,7 @@ router.get("/accounts", async (req, res) => {
         res.set("Cache-Control", "no-store");
 
         return res.json({
+            readOnly: !!req.demoSession,
             totalAccounts: accounts.length,
             accounts,
             note: "Demonstration student accounts only."

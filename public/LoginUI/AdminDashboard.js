@@ -34,7 +34,8 @@ async function loadAdminOverview() {
         document.getElementById("studentRecords")
             .textContent = overview.studentRecords;
 
-        status.textContent = "Administrator access verified.";
+        if (data.readOnly) document.getElementById('demoAdminNotice').hidden = false;
+        status.textContent = data.readOnly ? 'Read-only demo administrator access verified.' : "Administrator access verified.";
 	await loadAdminAccounts();
 
     } catch (error) {
@@ -111,7 +112,9 @@ for (const value of values) {
 // Create the account action column.
 const actionCell = document.createElement("td");
 
-if (account.status === "Temporarily Locked") {
+if (data.readOnly) {
+    actionCell.textContent = 'Read-only demo — unlocking disabled';
+} else if (account.status === "Temporarily Locked") {
     const unlockButton = document.createElement("button");
 
     unlockButton.type = "button";

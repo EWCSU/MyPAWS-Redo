@@ -41,7 +41,7 @@ loginForm.addEventListener("submit", async (event) => {
         .value;
 
     try {
-        const result = await postJSON("/api/auth/login", {
+        const result = await postJSON(window.pawsDemoSelection ? "/api/demo/login" : "/api/auth/login", {
             email,
             password
         });
@@ -63,6 +63,13 @@ loginForm.addEventListener("submit", async (event) => {
                 "A six-digit verification code was sent to your email.";
 
             document.getElementById("code").focus();
+            return;
+        }
+
+        if (result.data.demo && ['STUDENT', 'ADMIN'].includes(result.data.user?.role)) {
+            try { sessionStorage.removeItem('mypaws-demo-plan-v1'); } catch {}
+            window.location.href = result.data.user.role === 'ADMIN'
+                ? '/LoginUI/AdminDashboard.html' : REDIRECT_AFTER_LOGIN;
             return;
         }
 

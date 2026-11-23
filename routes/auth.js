@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 const { PrismaClient } = require('@prisma/client');
 
 const requireAuth = require('../middleware/requireAuth');
+const { isDemoIdentity } = require('../demo/runtime');
+const { identities } = require('../demo/fixture');
 
 const crypto = require('crypto'); // built into node tht gives us a random # generator
 const {
@@ -59,6 +61,8 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Password must be at least 8 characters and include a letter and a number.' });
     }
 
+    if (isDemoIdentity({ email })) return res.status(409).json({ error: 'Unable to create account with those details.' });
+
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return res.status(409).json({ error: 'Unable to create account with those details.' });
@@ -88,7 +92,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     const user = await prisma.user.findUnique({ where: { email } });
     const genericFail = () => res.status(401).json({ error: 'Invalid credentials.' });
 
-    if (!user) return genericFail();
+    if (!user || isDemoIdentity(user)) return genericFail();
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       return res.status(423).json({ error: 'Account temporarily locked. Try again later.' });
@@ -153,7 +157,7 @@ router.post('/verify-code', verifyLimiter, async (req, res) => {
     const user = await prisma.user.findUnique({ where: { email } });
     const failure = () => res.status(401).json({ error: 'Invalid or expired code.' });
 
-    if (!user || !user.twoFactorCode || !user.twoFactorExpires) return failure();
+    if (!user || isDemoIdentity(user) || !user.twoFactorCode || !user.twoFactorExpires) return failure();
     if (user.twoFactorExpires < new Date()) return failure();
 
     const codeMatches = await bcrypt.compare(String(code), user.twoFactorCode);
@@ -202,6 +206,7 @@ router.post('/logout', (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const user = await prisma.user.findUnique({
     where: { id: req.userId },
     select: {
@@ -211,7 +216,7 @@ router.get('/me', requireAuth, async (req, res) => {
   createdAt: true
 },
   });
-  return res.json({ user });
+  return res.json({ user, demo: !!req.demoSession });
 });
 
 router.post("/forgot-password", resetLimiter, async (req, res) => {
@@ -231,10 +236,10 @@ router.post("/forgot-password", resetLimiter, async (req, res) => {
     try {
         const user = await prisma.user.findUnique({
             where: { email },
-            select: { id: true }
+            select: { id: true, email: true }
         });
 
-        if (user) {
+        if (user && !isDemoIdentity(user)) {
             const token = crypto.randomBytes(32).toString("hex");
 
             const tokenHash = crypto
@@ -320,6 +325,8 @@ router.post("/reset-password", resetLimiter, async (req, res) => {
         // Update only if the reset token is valid and unexpired.
         const result = await prisma.user.updateMany({
             where: {
+                id: { notIn: Object.values(identities).map(user => user.id) },
+                email: { notIn: Object.values(identities).map(user => user.email) },
                 passwordResetTokenHash: tokenHash,
                 passwordResetExpires: {
                     gt: new Date()
