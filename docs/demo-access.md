@@ -1,44 +1,37 @@
-# Class demo access
+# Public demo access
 
-The existing public site is https://mypaws-class-demo.onrender.com. The refined
-two-student implementation is local and has NOT been deployed automatically.
+Open [MyPAWS Redo](https://mypaws-class-demo.onrender.com). No installation, registration, database setup, or inbox access is required.
 
-Choose Alex, Jordan, or Demo Admin. Read the labeled credentials, type BOTH email
-and password into the empty fields, and select Sign In. Selection alone neither
-fills inputs nor sends authentication requests. The submitted credentials are
-verified through /api/demo/login. Manually enter the six-digit code displayed
-on the verification screen, then select Verify & Continue. Public demo login
-sends no email. Private presentation verification remains disabled by default.
-See [final release instructions](final-release.md) for the current release status.
+1. Select **Alex**, **Jordan**, or **Demo Admin**.
+2. Type the displayed email and password into the empty login fields and select **Sign In**.
+3. Manually enter the six-digit code shown on the verification screen, then select **Verify & Continue**.
+4. Log out when finished.
 
-| Account | Email | Access |
+Selecting an account does not fill credentials, submit a login, or create a session. Public verification sends no email. Shared demo passwords are displayed by the application after server-side hash checks; their values are not committed.
+
+| Account | Fictional login identity | Access |
 | --- | --- | --- |
-| Alex Demo | student@mypaws-demo.invalid | Own academic records and browser-session planner |
-| Jordan Demo | student2@mypaws-demo.invalid | Own academic records and browser-session planner |
-| Admin Demo | admin@mypaws-demo.invalid | Synthetic student overview/list, read-only |
+| Alex Demo | student@mypaws-demo.invalid | Own records and temporary personal plan |
+| Jordan Demo | student2@mypaws-demo.invalid | Own records and temporary personal plan |
+| Demo Admin | admin@mypaws-demo.invalid | Synthetic account overview/list, read-only |
 
-Passwords are not committed. Local operators obtain them from ignored
-.env.demo.local; hosted values are in the Render service environment. With
-DEMO_PUBLISH_CREDENTIALS=true, only shared synthetic login codes are displayed
-after hash verification. Never reuse private passwords. Database/signing secrets
-are never returned to the browser.
+| Student | Completed units | Enrolled units | Overall GPA | Major GPA | Suggested total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alex | 108 | 9 | 3.583 | 3.584 | 120 |
+| Jordan | 33 | 13 | 3.424 | 3.333 | 120 |
 
-The Dashboard shows name/program, overall GPA, one audit-section status graphic,
-Next Steps, and four academic links. It makes no graduation-percentage or
-academic-standing inference; standing is omitted because the API lacks it.
-Detailed CSUSB/major GPA and units are under Latest audit academic details on
-Degree Audit, explicitly separate from any historical report selected there.
+## Student workflow
 
-Alex: 108 completed, 9 in-progress and 3 missing units; overall GPA 3.574.
-Jordan: 33 completed, 13 in-progress and 74 missing units; overall GPA 2.988.
-All source values reconcile with fictional course ledgers. Official PAWS accuracy
-remains pending cross-verification; this is not an official graduation result.
+Dashboard → Degree Audit → Remaining Requirements → MyCAPS → What-If Audit.
 
-MyCAPS edits survive reloads within the tab/browser session, never write to the
-shared database, and never change audit status. Reset restores that student's
-baseline. Login/logout clears the plan; separate browser contexts are isolated.
-Same-browser tabs continue to share their authentication cookie.
+The standard audit includes completed and enrolled coursework only. In MyCAPS, review the separate Suggested Graduation Plan, add desired courses to the initially empty personal plan, and run a What-If Audit. Purple planned coverage reflects expected progress if coursework is completed successfully; it does not change actual GPA, earned units, or graduation status. Return to MyCAPS to edit the plan and rerun the report.
 
-Admin cannot unlock, modify, delete, export or read student academic pages.
-Backend restrictions apply to direct requests too. Regular account login,
-Gmail verification, lockouts and password recovery are unchanged.
+Personal edits survive reloads within the browser session and clear on login/logout or Reset Plan. Independent browser contexts isolate visitors; tabs share authentication cookies. Demo admin restrictions apply to direct backend requests as well as visible controls. It cannot modify accounts, unlock users, export records, or open student academic APIs.
+
+## Scope and access limitations
+
+All records are entirely fictional. The configured CSCI teaching ruleset is not an official CSUSB PAWS or graduation determination. Catalog coverage, season assumptions, and provisional policies are documented in the [academic guide](csci-local-implementation.md).
+
+Codes expire after 10 minutes. Resend becomes available after 60 seconds. Repeated failed entries or requests are limited; shared networks can reach per-IP limits. Restarting the server clears pending codes and requires another sign-in. Private email presentation is disabled on the public deployment; regular-account email verification remains a separate flow.
+
+The free service may take time to wake after inactivity. See [deployment status and limitations](demo-deployment.md).

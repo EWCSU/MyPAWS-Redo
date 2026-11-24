@@ -1,171 +1,69 @@
-# Verification modes and final authentication report
+# Authentication and verification modes
 
-## Final validation
+The deployed demo uses public on-screen verification. Private email presentation is retained but disabled. Regular accounts continue to require their existing password and actual email verification.
 
-- `npm test`: 92 passed, 0 failed, including all 82 previous regression cases and 10 new verification cases. The sandbox initially blocked localhost HTTP connections; the permitted rerun passed.
-- `npm run test:demo:browser`: 3 Chrome workflows passed, covering all three public accounts, student academic pages, planner isolation, restricted admin access, logout, private email-mode privacy, and manual code entry/resend. Private browser tests use a captured test mail transport.
-- One separate real Alex presentation verification message was accepted by Gmail SMTP using the existing `.env` settings. Inbox arrival and entry of that actual emailed code were not independently verified. No further test message was sent.
-- The public verification screenshot was visually reviewed. `git diff --check` passed; the private local configuration is ignored and nothing is staged.
-- The running preview returns HTTP 200 at `/api/health`, serves the new manual verification screen, and rejects private authorization while presentation mode is disabled. It remains available on port 3002 against the isolated local demo database.
+| Mode | Accounts | Delivery | Required authorization |
+| --- | --- | --- | --- |
+| Public demo | Alex, Jordan, Demo Admin | Six-digit code on the verification screen | Submitted demo credentials |
+| Private presentation | Alex only | Existing Nodemailer/Gmail transport | Explicit feature configuration, separate private key grant, then Alex's credentials |
+| Regular accounts | Existing regular identities | Their account email | Existing password and email-code flow |
 
-This is a local implementation on `feature/demo-environment`. Nothing was staged, committed, pushed or deployed. No schema, migration, academic record, account identity, existing password, original solo database or remote database was changed. The generated private presentation key is new configuration, not a change to an existing account credential.
+## Public demo and session security
 
-## Authentication behavior
+Account selection leaves the login inputs empty and sends no authentication request. Sign In validates credentials through `/api/demo/login`, then requires manual code entry through `/api/demo/verify-code`. A session is issued only after successful server-side verification. Public codes illustrate verification; they do not establish inbox ownership. Public demo authentication never calls the mailer.
 
-All three demo accounts now require the same visible sequence: select account, type credentials, Sign In, manually enter a six-digit code, Verify & Continue. The old immediate demo-session response and client redirect path were removed. A session cookie is issued only after successful server-side verification.
+Codes use cryptographically secure generation and bcrypt hashing. Demo challenges have a 10-minute expiry, five failed-entry limit, and single-use consumption. Each browser receives a distinct opaque pending cookie, so visitors sharing one account do not replace one another's codes. Pending cookies are not authenticated JWTs. Production cookies are HttpOnly, SameSite=Lax, and Secure.
 
-| Mode | Accounts | Code delivery | Authorization |
-|---|---|---|---|
-| Public Demo Verification | Alex, Jordan, Demo Admin | Displayed only on the verification screen | Valid configured demo credentials |
-| Private Presentation Verification | Alex only | Existing Nodemailer/Gmail transport | Feature enabled, separate private key authorization, then Alex's unchanged credentials |
-| Regular accounts | Existing regular identities | Existing actual email delivery | Existing password and email verification |
+Demo login is limited to 60 requests per IP per 15 minutes. Verification is limited to 10 per IP per 15 minutes. Resend requires a 60-second cooldown and permits five requests per 15 minutes. It replaces the pending token/code, preserves failed attempts, resets expiry, and cannot revive an exhausted challenge. Atomic consumption rejects concurrent reuse. The UI countdown is based on elapsed time.
 
-Public demonstration codes illustrate verification; they do not prove ownership of an inbox. These sessions retain the existing demo marker, student ownership checks and read-only admin restrictions. No regular-user code is returned in a response or displayed as a public code.
+Regular resend uses a password-authorized, opaque pending grant tied to the user and session version. Codes are sent only to the account's database email and consumed atomically. Existing regular lockout, password recovery, session-version validation, and session duration remain. Neither presentation grants nor pending verification cookies grant account access.
 
-Code generation and expiration policy are shared with regular authentication: cryptographically random six-digit values, bcrypt hashing, 10-minute validity and single use. Shared demo accounts require separate challenges per browser, so their codes are stored in a bounded, expiring in-memory challenge store instead of overwriting the shared user's database fields. Only opaque challenge identifiers are placed in HttpOnly/SameSite cookies, with Secure in production. Codes are never put in URLs or browser storage. The private input is masked; its code-delivery panel stays hidden.
+## Private presentation configuration
 
-Public/private demo challenges allow five failed entries. Verification endpoints retain a 10-request-per-IP/15-minute limit; demo login retains its existing 60-request limit. Resend has a 60-second cooldown and a five-request/15-minute limit. It replaces both the code and opaque pending cookie, resets the code expiration, preserves the failure count, and cannot revive an exhausted challenge. The UI countdown uses elapsed time, including when a tab is delayed. Verification and resend handle concurrent requests without allowing reused codes.
+This optional flow is not required for the public demo. The destination is read only from server configuration and never changes Alex's identity, password, transcript, or account email. It is not returned to the browser, even masked. Private responses never include the code; the manual entry field is masked.
 
-There was no regular resend endpoint in the inspected application. It now uses an opaque password-authorized pending grant, sends only to that regular account's database email, and never exposes the code. Regular verification consumes its database hash atomically to reject concurrent reuse. Existing password lockout, emailed-code requirement, session-version checks and session duration remain. Neither pending cookies nor presentation grants can be substituted for authenticated session tokens.
+Use ignored `.env.presentation.local` for local settings. The local launcher reads only allowlisted mail/presentation settings from `.env`, the private file, and process environment. Process environment takes precedence, then the private file, then ordinary `.env`. It never imports the solo database URL into demo startup.
 
-## Private authorization and privacy
+| Variable | Purpose |
+| --- | --- |
+| `DEMO_PRESENTATION_ENABLED` | Disabled unless exactly `true`; keep `false` publicly |
+| `DEMO_PRESENTATION_EMAIL` | Explicit private delivery destination |
+| `DEMO_PRESENTATION_USE_SENDER` | Explicitly permit `EMAIL_USER` as destination if no explicit destination is supplied |
+| `DEMO_PRESENTATION_ACCESS_KEY` | Independent random private authorization key |
+| `EMAIL_USER`, `EMAIL_PASS` | Existing Gmail sender settings |
 
-Presentation mode defaults to disabled unless `DEMO_PRESENTATION_ENABLED` is exactly `true`. The destination is selected exclusively from server configuration. It is not written to Alex's account, audit, login identity or academic data.
+An explicit destination takes precedence over sender fallback. Generate the key privately, for example with `node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'`, and save it only in ignored/server-side configuration. The key must have 32–512 characters and differ from demo passwords and signing secrets. Never publish destinations, app passwords, private keys, request headers, or screenshots of secret settings.
 
-Open `/LoginUI/Presentation.html` to authorize a browser using a separate, randomly generated private key. This page is not linked from public navigation. Knowing its URL or a public demo password grants no email capability. The key is submitted in a POST header, never a URL, and is not saved in browser storage. A successful authorization sets a purpose-bound HttpOnly grant for 10 minutes. It cannot authenticate a user by itself. Only Alex may start email verification with that grant. Resending private email requires the grant to remain valid.
+### Local email presentation
 
-The destination is never returned, even masked, by configuration, authorization, login or resend endpoints. Private responses contain no code. Mail failures fail closed and produce generic feedback; SMTP exception details are not logged by the new flow. Existing mail-failure logging was sanitized as well. The public config still contains only the three explicitly approved public demo accounts/credentials.
+1. Configure the private variables, including a destination or explicit sender fallback, and the existing Gmail transport credentials. Do not overwrite ordinary database configuration.
+2. Enable the private feature flag and restart with `npm run demo:start:local`.
+3. Open `http://localhost:3002/LoginUI/Presentation.html`. Enter the separate private key and select **Enable Email Verification**.
+4. Return to Sign In in the same browser, choose Alex, and manually enter his unchanged displayed credentials.
+5. Enter the actual emailed code. The code and recipient are not displayed by the application.
 
-## Existing local configuration
+The private page is unlinked from public navigation. Its URL alone grants no email capability. The key is submitted in a POST header and not saved in browser storage. Authorization issues a purpose-bound HttpOnly grant lasting 10 minutes; it cannot authenticate a user by itself. Resend requires a live private grant. Jordan and Demo Admin use public verification; clear the grant before selecting them in that browser.
 
-Your existing `.env` already has the working `EMAIL_USER` and `EMAIL_PASS`. The local launcher reuses only allowlisted mail/presentation settings from that file. It does **not** copy its database URL into the demo process. The local demo URL is independently checked and applied explicitly.
+To disable the grant in that browser, select **Use Public Verification** on the private page or log out. To disable email presentation globally, set its feature flag to `false` and restart. Remove any process-environment override if it would supersede the file setting. Other browsers without a private grant continue using public verification even while the feature is enabled locally.
 
-An ignored `.env.presentation.local` was created only because it did not already exist. It contains:
-
-```dotenv
-DEMO_PRESENTATION_ENABLED=false
-DEMO_PRESENTATION_USE_SENDER=true
-DEMO_PRESENTATION_ACCESS_KEY=<already generated privately>
-```
-
-The actual key is in that local file, not this document. `git check-ignore .env.presentation.local` confirms that it is excluded from Git. The existing `.env` and `.env.demo.local` were not rewritten.
-
-### 1. Configure the destination locally
-
-No additional email entry is necessary for the current setup: `DEMO_PRESENTATION_USE_SENDER=true` uses the existing `.env` Gmail sender address as the delivery destination, as requested.
-
-To use a different destination later, edit only the ignored `.env.presentation.local` privately and add:
-
-```dotenv
-DEMO_PRESENTATION_EMAIL=<your private destination>
-DEMO_PRESENTATION_USE_SENDER=false
-```
-
-An explicit `DEMO_PRESENTATION_EMAIL` takes precedence over the sender fallback. Do not paste the address, Gmail password or private key into chat, source, screenshots or deployment YAML. Leave `EMAIL_USER` and `EMAIL_PASS` in the existing ignored `.env`. The launcher also accepts these mail settings from the private local file or process environment; process environment takes precedence.
-
-### 2. Enable presentation mode
-
-1. Privately open `.env.presentation.local`. Change `DEMO_PRESENTATION_ENABLED=false` to `true` and retain the generated private key.
-2. Stop the currently running local preview, then start it again:
-
-```powershell
-Set-Location C:\Users\luzmi\source\repos\mypaws-redo-solo
-npm run demo:start:local
-```
-
-3. Open `http://localhost:3002/LoginUI/Presentation.html`.
-4. Copy the private key from the local file into **Private access key**, then select **Enable Email Verification**. The form clears the entered key.
-5. Return to Sign In, select Alex, type his displayed existing demo credentials and select Sign In.
-6. Read the six-digit code in your Gmail inbox and enter it manually. There is no displayed code or destination address in this mode. Only successful verification opens Alex's dashboard.
-
-Other browsers without the private grant continue to receive public on-screen codes, even while the presentation feature is enabled. Jordan/Admin require public verification; clear the presentation grant before selecting them in the authorized browser. The private key must be at least 32 characters, at most 512, and different from public account passwords and signing secrets. Keep the generated random key rather than using a memorable public phrase.
-
-### 3. Disable presentation mode
-
-- For this browser only: open the private page and select **Use Public Verification**, or log out. This clears the private grant; the private-page action also cancels the current pending challenge.
-- Globally: set `DEMO_PRESENTATION_ENABLED=false` in the private file and restart the app. Restarting also discards pending in-memory challenges. Remove any process-environment override before restarting if you previously set one:
-
-```powershell
-Remove-Item Env:DEMO_PRESENTATION_ENABLED -ErrorAction SilentlyContinue
-```
-
-The preview left running after implementation uses the disabled default. Existing accounts and credentials are unaffected.
-
-### 4. Test actual email delivery
-
-One authorized, real local test was performed through Alex's private presentation login. Gmail SMTP accepted the message using the existing `.env` settings. No recipient, private key or code was printed. No authenticated session was issued by that test, and inbox receipt was not independently inspected. The full private code-entry/session flow was separately verified in Chrome using a captured mock mail transport.
-
-To explicitly send **one more** local presentation email yourself:
+### Optional mail probe
 
 ```powershell
 node scripts/testPresentationMail.js --send-one
 ```
 
-Each invocation sends one email. It verifies the exact isolated local demo database target, starts a temporary server with private mode enabled for that process, privately authorizes it, submits Alex's existing credentials, and checks that the response requests email verification without exposing a code. It then stops the temporary server. It does not seed, reset, migrate, change credentials or create academic records. It does not change the saved disabled flag or an existing preview process.
+Each explicit invocation sends one local Alex presentation email. It validates the isolated local target, starts a temporary process, privately authorizes the request, confirms an email-verification response without a displayed code, and stops the process. It does not migrate, reset, seed, or change saved feature flags. Completing a real inbox-code login is a separate manual check.
 
-For the full manual presentation test, follow the enable/login steps above and actually enter the inbox code. Regular authentication uses the same tested mailer; its end-to-end route was tested with captured mail, not a real regular-user database account. No additional real account was introduced.
+## Hosting and limitations
 
-## Future Render configuration (approval required)
+Keep `DEMO_PRESENTATION_ENABLED=false` on the current Render Free service. Public verification needs no SMTP variables. Render Free blocks outbound SMTP ports, so actual Gmail verification is not supported there through configuration alone. Enabling hosted private/regular email delivery needs a separately approved SMTP-capable environment or transport decision; no paid service or alternate transport was introduced. Preserve existing secrets and use HTTPS. Never import the entire local `.env` into hosting.
 
-No Render resource or setting was inspected or modified. The existing public deployment has not been updated to these new flows.
+Demo challenges and regular resend grants are in bounded process memory. Restart/deployment discards pending state. Multiple instances need shared expiring state before scaling; per-IP limits can also affect a shared classroom network. Mail failures fail closed with generic feedback and no raw SMTP details. Demo ownership/read-only admin restrictions remain independent of verification mode.
 
-Render Free blocks outbound SMTP ports 25, 465 and 587. Therefore the existing Gmail SMTP transport cannot deliver presentation or regular email from a Free web service. Public on-screen verification does not use SMTP and is unaffected. Keep real-email presentation local unless a separate SMTP-capable hosting or HTTPS mail-transport decision is approved. No paid plan or new transport was selected. See [Render Free limitations](https://render.com/docs/free#other-limitations).
+## Verified coverage
 
-When deployment is explicitly approved and the SMTP hosting constraint is resolved, use the intended demo service's **Environment** settings and add only these individual keys. Do not import your entire local `.env`, which includes unrelated/solo configuration. Preserve database settings, current public credentials and other existing keys.
+The application release passed 92 local regression cases and three local Chrome workflows. Coverage includes wrong/expired/reused codes, resend and failure limits, rate limiting, concurrent consumption, challenge capacity, private grant misuse, Alex-only delivery, default-off behavior, failed mail delivery, regular pending grants, session isolation, and private code/recipient protection.
 
-| Variable | Value/configuration |
-|---|---|
-| `DEMO_PRESENTATION_ENABLED` | `false` initially; `true` only for the approved email-capable presentation environment |
-| `DEMO_PRESENTATION_EMAIL` | Private destination, entered directly as a server-side secret; or leave unset and explicitly use the sender fallback |
-| `DEMO_PRESENTATION_USE_SENDER` | `false` for explicit destination; `true` only if delivery should use `EMAIL_USER` |
-| `DEMO_PRESENTATION_ACCESS_KEY` | New random private key, separate from public passwords/signing secrets; do not commit its value |
-| `EMAIL_USER`, `EMAIL_PASS` | Existing Gmail sender credentials, stored only as server-side secrets |
-| `NODE_ENV` | `production`, preserving Secure cookies |
+One separately authorized local message was accepted by Gmail SMTP; inbox delivery and entry of that actual message's code were not independently verified. The full private code-entry flow was tested in Chrome with captured mail. Automated regression/browser tests send no actual email. The deployed public workflows and additional wrong-code/privacy checks passed; see the [release record](final-release.md).
 
-Use **Save only** to stage settings without deploying. New values do not become active until an approved deployment. If infrastructure-as-code also manages these keys, reconcile its source of truth before syncing. Never put secret values into `render.yaml`. See [Render environment-variable documentation](https://render.com/docs/configure-environment-variables).
-
-After the approved deployment: first verify that public codes require manual entry and send no emails; then privately authorize Alex and verify real email delivery; finally clear the browser grant and disable private mode when finished. Use HTTPS for the private authorization page. Do not share private keys, log request headers, or publish screenshots containing secret settings.
-
-Challenges and regular resend grants are in process memory, sized for this single-instance classroom demo. Restart/deploy clears pending challenges and requires another sign-in. Multiple instances would require shared expiring challenge state before scaling. The existing per-IP verification rate can also affect many classmates sharing one NAT address; no global rate-limit bypass was added.
-
-## UI refinements
-
-- Verification screen: Verify Your Identity, concise instruction, public-only Demo Verification Code panel, blank manual input, Verify & Continue, Resend Code with cooldown, and incorrect/expired feedback.
-- Private presentation code delivery is never displayed; its entry field is masked.
-- Course labels use colons, semester totals use parentheses, and the read-only admin message uses parentheses instead of a dash separator.
-- Source-supplied requirement/program names are formatted only at the presentation boundary. No transcript, academic identifier, grade, unit, calculation, CSS token or API field name was globally rewritten.
-- Legitimate year ranges, What-If/upper-division hyphens, and unavailable-value placeholders remain.
-- Existing Dashboard, full audit/What-If, remaining requirements, coursework, MyCAPS controls/colors, student isolation and read-only administrator functionality were retained.
-
-## Testing and files
-
-The existing regression cases remain. Their login helper now completes real server-side demo verification instead of assuming immediate authentication. The regular-login assertion now explicitly checks for a pending-only cookie and no authenticated token. Browser workflows manually read/type the public code and confirm unauthenticated access before successful verification.
-
-Added security coverage includes code generation, wrong/expired/reused codes, resend/cooldown, retained failures, endpoint limiting, concurrent consumption, bounded challenge storage, default-off/private-key authorization, Alex-only delivery, no public-credential email capability, no destination/code leaks, failed SMTP delivery, regular resend grants and normal code privacy. Private authorization tokens are tested against misuse as session tokens. Browser tests additionally exercise private-code hiding, masked entry, transition back to public mode, and elapsed-time resend behavior. The private browser transport is mocked; automated tests never send actual email.
-
-New source/test files:
-
-- `utils/verificationPolicy.js`
-- `demo/verification.js`
-- `demo/presentation.js`
-- `demo/localPresentation.js`
-- `public/LoginUI/Presentation.html`
-- `public/LoginUI/Presentation.js`
-- `scripts/testPresentationMail.js`
-- `tests/demoVerification.test.js`
-- `tests/presentationBrowser.test.js`
-- `docs/verification-and-presentation.md`
-
-Modified files, retaining prior local work:
-
-- `routes/demo.js`, `routes/auth.js`
-- `public/LoginUI/Main.html`, `public/LoginUI/Login.js`, `public/LoginUI/Demo.css`
-- `public/LoginUI/AdminDashboard.js`, `public/LoginUI/AuditReport.js`, `public/LoginUI/DegreeAudit.js`, `public/LoginUI/MyCAPS.js`, `public/LoginUI/RemainingRequirements.js`
-- `academic/present-audit.js`, `academic/student-presentation.js`, `services/studentAudit.js` (display formatting only)
-- `scripts/startLocalDemo.js`, `scripts/packageDemo.js`, `scripts/verifyDemoAuth.js`
-- `tests/helpers/demoHttp.js`, `tests/helpers/liveDemo.js`, `tests/demoAuth.test.js`, `tests/demoBrowser.test.js`, `tests/suggestedPlanBrowser.test.js`
-- `package.json`, `.env.example`
-
-Private, ignored local configuration: `.env.presentation.local` (default-off flag, sender fallback flag, generated private key). Existing `.env`/`.env.demo.local` were read but not rewritten. No dependencies were added. The optional legacy `verifyDemoAuth.js` helper was updated for the new handshake but not executed because it performs unrelated database-writing setup; current regression/browser workflows provide the required verification without doing that setup.
-
-The normal local preview is `http://localhost:3002/LoginUI/Main.html`; `npm run demo:start:local` starts it without database setup or migrations. Alex/Jordan retain their original GPAs and both complete suggested plans still reach 120 projected units.
+Sources: [Render SMTP limitations](https://render.com/docs/free#other-limitations) and [secret/environment configuration](https://render.com/docs/configure-environment-variables).

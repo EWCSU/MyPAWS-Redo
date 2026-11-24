@@ -1,12 +1,12 @@
-# Final usability and What-If Degree Audit report
+# Student workflow, academic sources, and What-If examples
 
-Local branch: feature/demo-environment. This report supersedes the earlier partial-Jordan-plan findings in student-experience-refinement.md. No schema changes, migrations, academic-record updates, credential changes, additional accounts, commits, staging, pushes, deployments, Render changes, or remote database operations were performed. Existing local work remains in place.
+This is the current student-workflow and academic-source guide for the deployed CSCI demo. Architecture is documented separately in [Academic architecture](csci-local-implementation.md); operational and test status is in the [release record](final-release.md).
 
 ## Student experience
 
 The standard audit uses completed/enrolled courses only; personal plans are not read by its GET endpoint. Run What-If Audit is available in MyCAPS and Run Degree Audit without a new main navigation item. The What-If page reads the current student-bound browser plan and reevaluates the full academic audit through the existing authenticated nonpersistent endpoint on every visit. It does not save a report or overwrite the standard audit.
 
-What-If has a muted purple header/accent, purple planned-course records, purple planned segments and a clear heading. Completed requirements remain green, enrollment is amber, planned coverage is purple and remaining requirements are red. Actual status fields remain unchanged; a separate expectedStatusCode presents plan-covered requirements. One introductory explanation applies to the report. Complete/incomplete coverage uses the requested exact summary messages. Invalid/duplicate plans cannot produce successful coverage; unknown courses/invalid input receive an actionable error. A direct link returns to MyCAPS.
+What-If has a muted purple header/accent, purple planned-course records, purple planned segments and a clear heading. Completed requirements remain green, enrollment is amber, planned coverage is purple and remaining requirements are red. Actual status fields remain unchanged; a separate expectedStatusCode presents plan-covered requirements. One introductory explanation applies to the report. Complete/incomplete coverage uses concise requirement-level summaries. Invalid/duplicate plans cannot produce successful coverage; unknown courses/invalid input receive an actionable error. A direct link returns to MyCAPS.
 
 Exempt requirements remain in the underlying rules/API but are excluded from applicable/completed/outstanding counts and charts, and hidden under Requirements Not Applicable to Your Major. Remaining Requirements excludes them and consolidates recommendations by course, so HIST 1460 appears once with its overlapping GE and American Institutions uses. Individual audit requirements remain distinct. Names such as U.S. History, U.S. Constitution, California Government and Upper-Division Arts / Humanities replace internal labels.
 
@@ -14,9 +14,9 @@ Planner rows show course information and catalog units, with compact pencil/tras
 
 Terminology: Completed Units; Enrolled Units; Planned Units; Projected Total Units; Units Remaining; Units Remaining After Your Plan; Still Needed; Expected to Be Satisfied. Singular/plural course and unit explanations are corrected. Student pages retain the existing visual identity and layouts; login remains the only student-facing class-demo identification.
 
-## Verified academic information and sources
+## Academic sources
 
-Verification date: 2026-11-23. Catalog searches returned the 2026–27 edition. Several direct catalog requests returned HTTP 403; official-domain indexed course descriptions/PDF results supplied the matching text. No third-party prerequisite statements were used.
+Sources were reviewed November 23, 2026, against the 2026–2027 catalog using official-domain descriptions and indexed official PDFs. They describe the configured teaching ruleset, not live registration availability.
 
 | Course(s) | Verified condition | Official source |
 |---|---|---|
@@ -36,7 +36,7 @@ Upper GE planning requires 60 units before the target semester plus required low
 
 Season guidance was reconciled against page 3 (PDF page index 2) of the [official Computer Science roadmap](https://www.csusb.edu/sites/default/files/upload/file/Computer%20Science%20Engineering%20Semester%20Roadmaps%20-%20Undergrad.pdf). Modeled Spring courses: CSE 3100, 4310, 5000, 5120/5140/5160, 4880, 5250. Modeled Fall courses: CSE 4010, 4550, 4600, 5700, 5720. Other courses have no confirmed season restriction in the limited catalog, so their placement remains an availability assumption. The roadmap is dated 2019 and is not a live section schedule. Its outdated credits/prerequisites do not override current catalog conditions or the approved transcript units. The planner and What-If validation enforce the modeled seasons; direct prerequisite checking reports availability separately from academic prerequisites. Existing enrolled records are not retroactively invalidated.
 
-No GPA formula, earned-unit formula, major/elective allocation, requirement threshold, source-status interpretation for imported records, or transcript was rewritten. The evaluator change is confined to rejecting out-of-season planned rows before projected coverage. New eligibility checks feed the existing projected-unit/requirement evaluation.
+Out-of-season planned rows are rejected before projected coverage. Prerequisite and season checks feed projected evaluation without modifying actual GPA, earned units, or imported source decisions.
 
 ## Generated plans and What-If results
 
@@ -68,55 +68,8 @@ Baseline: 33 completed + 13 enrolled = 46 projected units, with no personal plan
 
 Accepted suggestion: completed 33; enrolled 13; planned 74; projected total 120; units remaining after plan 0; projected major units 89/89. Overall/CSUSB GPA remains 3.424; major GPA remains 3.333. All applicable requirements expected to be satisfied: true. Remaining requirements: 0. Estimated completion: Spring 2029, assuming successful completion and course availability. Actual academic eligibility remains false; no graduation is declared.
 
-## Testing
+## Validation and limitations
 
-- npm test: 82 passed, 0 failed, 0 skipped. All 77 prior test cases remain, plus five What-If/rule tests. Old assertions expecting unknown CSE 5700 eligibility and Jordan's incomplete plan were updated for the newly verified information; coverage was not deleted. Existing imported-audit, authentication/email verification, session, ownership, admin and database-write restriction tests pass.
-- Added coverage: verified no-prerequisite vs unknown rules; upper GE standing/foundations; roadmap season rejection; complete Jordan coverage; standard-versus-What-If separation; requirement-level planned statuses; exempt count exclusion; readable consolidated history recommendations; invalid/duplicate coursework; unchanged actual units/GPAs; reevaluation and removal.
-- npm run test:demo:browser: 2 comprehensive Chrome workflows passed, 0 failed/skipped. Both students accept suggestions and run complete purple What-If reports, return to unchanged standard reports, and see incomplete coverage after plan removal. Both workflows retain editing/moving, semester/course/all-plan additions, alternatives, duplicate prevention, session isolation, logout, expired sessions and read-only admin checks.
-- Browser reviews include eight student pages, mobile overflow checks, accessible icon names/tooltips, 44-pixel targets and keyboard focus and updated semester layouts. Screenshots under ignored dist/student-refinement/ include each student's what-if report and desktop/mobile planner. A viewport What-If screenshot is also in dist/demo-smoke/student-audit-top.png. No browser JavaScript errors were observed.
-- npm run demo:package: 92 allowlisted runtime files packaged locally. git diff --check passed. No remote action followed.
-- An initial updated-plan test exposed 13 elective units after a four-unit major course was used for free units. The planner now prefers a suitable non-major course for the final free-unit gap, preserving its existing 12-unit elective allocation test and yielding MATH 2320 as Jordan's four-unit free elective. No allocation calculation was changed.
+Both complete suggestions and standard/What-If separation passed local and deployed Chrome workflows. The completed release passed 92 local regression cases; see the [verified results](../README.md#testing-and-verified-release) for scope and private-fixture conditions.
 
-## Files in this refinement
-
-New:
-
-- academic/student-presentation.js
-- public/LoginUI/AuditReport.js
-- tests/whatIf.test.js
-- docs/final-usability-what-if.md
-
-Modified (existing local edits preserved):
-
-- academic/catalog.js
-- academic/evaluate-prerequisites.js
-- academic/evaluate.js (planned-season validation only)
-- academic/suggest-plan.js
-- academic/present-audit.js
-- services/studentAudit.js
-- package.json
-- public/LoginUI/Coursework.js
-- public/LoginUI/DegreeAudit.html
-- public/LoginUI/DegreeAudit.js
-- public/LoginUI/MyCAPS.html
-- public/LoginUI/MyCAPS.js
-- public/LoginUI/RemainingRequirements.js
-- public/LoginUI/RunDegreeAudit.html
-- public/LoginUI/RunDegreeAudit.js
-- public/LoginUI/StudentDashboard.js
-- public/LoginUI/StudentShell.css
-- tests/academic.test.js
-- tests/academicApi.test.js
-- tests/suggestedPlan.test.js
-- tests/demoBrowser.test.js
-- tests/suggestedPlanBrowser.test.js
-
-The runtime packager already recursively includes new academic/public modules and required no source change. Existing unrelated files, including previously modified Render files, were not edited by this task.
-
-## Limitations and local review
-
-The public class demo remains a fixed CSCI scenario, not an official PAWS/enrollment or live class-offering service. Provisional Area 4/UD-4 policies, the critical-thinking program exception, unknown unlisted course conditions and season assumptions remain documented. Both generated plans are complete under the configured supported rules, not an assertion of official administrative graduation clearance or guaranteed future offerings. No actual future GPA is predicted.
-
-Open Chrome at http://localhost:3002/LoginUI/Main.html. The updated local preview is left running against the existing mypaws_redo_demo database. Choose Alex or Jordan, enter the displayed credentials and click Sign In. Follow Dashboard → Degree Audit → Remaining Requirements → MyCAPS. Add the suggested plan, then select Run What-If Audit. Return using Adjust MyCAPS Plan, edit/remove courses and rerun. Opening the standard Degree Audit shows the unchanged baseline. A separate browser context starts with an empty personal plan.
-
-For a later restart from C:\Users\luzmi\source\repos\mypaws-redo-solo, run npm run demo:start:local. It starts only the app and never seeds, migrates or resets a database. No database-writing commands were run in this task; original solo and public Render databases were untouched. No secrets are included in this report.
+The public demo remains an unofficial, entirely fictional CSCI teaching scenario. Provisional GE policies, the critical-thinking foundation exception, limited prerequisite coverage, and season assumptions remain subject to official PAWS/advising cross-verification. Planned coverage is conditional and does not predict future GPA, guarantee offerings, or declare graduation.
