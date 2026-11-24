@@ -174,11 +174,9 @@
 
   <main>
     <p class="muted">STUDENT PORTAL / ACADEMIC PLANNING</p>
-    <h1>MyCAPS Academic Planner</h1><div class="portal-tools"><button type="button" data-print>Print plan / Save PDF</button><a href="RemainingRequirements.html">Find courses for remaining requirements</a></div><section class="card"><h2>Your degree at a glance</h2><p id="planAuditSummary" role="status">Loading degree progress…</p><a href="DegreeAudit.html">Open full degree audit</a></section>
-    <p class="muted">
-      Create and organize your academic plan by semester.
-    </p>
+    <h1>MyCAPS Academic Planner</h1><div class="portal-tools"><a href="#suggestedPlan">View Suggested Graduation Plan</a><a href="#planForm">Add Course</a><a class="whatif-button" id="runWhatIf" href="DegreeAudit.html?whatIf=1">Run What-If Audit</a></div><div class="portal-tools"><button type="button" data-print>Print plan / Save PDF</button><a href="RemainingRequirements.html">Find courses for remaining requirements</a></div>
 
+    <section id="suggestedPlan" class="card" hidden aria-labelledby="suggestedHeading"><h2 id="suggestedHeading">Suggested Graduation Plan</h2><p id="suggestedSummary" role="status">Loading your suggested plan…</p><div id="suggestedEnrolled"></div><div id="suggestedSemesters"></div><button type="button" id="addSuggestedPlan">Add entire plan to MyCAPS</button><p id="suggestionMessage" role="status"></p><details id="suggestedBlockers" hidden><summary>Still Needed</summary><div id="suggestedRemaining"></div></details><p class="muted">Semester placement assumes course availability and successful completion.</p></section>
     <section class="card">
       <h2>Add a Planned Course</h2>
 
@@ -235,16 +233,14 @@
     </section>
 
     <section class="card">
-      <h2>My Saved Academic Plan</h2>
-      <button type="button" id="resetDemoPlan" hidden>Reset demo plan</button>
-      <p class="muted" id="courseCount">Loading...</p>
+      <h2>My Academic Plan</h2>
+      <button type="button" id="resetDemoPlan" hidden>Reset my plan</button>
+      <div id="demoPreview" hidden><button type="button" id="previewPlan">Evaluate my plan</button><p id="previewResult" role="status"></p><a href="RunDegreeAudit.html">Run a full degree audit</a></div><p class="muted" id="courseCount">Loading...</p>
       <div id="plannedCourses"></div>
     </section>
 
     <p class="muted">
-      MyCAPS is a demonstration planner. Planned courses
-      do not represent official enrollment or approval
-      toward graduation.
+      Planned courses do not enroll you in classes.
     </p>
   </main>
 </body>

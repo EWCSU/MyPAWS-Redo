@@ -8,8 +8,10 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcrypt');
 const { randomBytes } = require('node:crypto');
-const { identities, buildFixture } = require('../../demo/fixture');
+const { identities, buildFixtures } = require('../../demo/fixture');
 const runtime = require('../../demo/runtime');
+const {ChallengeStore}=require('../../demo/verification');
+const presentationModule=require('../../demo/presentation');
 
 const password = `Synthetic9${randomBytes(16).toString('hex')}`;
 const hash = bcrypt.hash(password, 12);
@@ -39,17 +41,16 @@ async function harness(t) {
   const oldSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   t.after(() => { if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
-  const fixture = buildFixture();
   const state = Object.values(identities).map(identity => ({ ...identity, passwordHash: null,
     failedLoginAttempts: 0, lockedUntil: null, sessionVersion: 0,
-    studentRecord: identity.role === 'STUDENT' ? fixture.student : null,
+    studentRecord: buildFixtures().find(f => f.student.userId === identity.id)?.student || null,
     createdAt: new Date('2026-01-01T00:00:00Z') }));
   state.push({ id: 'fictional-regular-user', email: 'regular@fictional.invalid', role: 'STUDENT',
     sessionVersion: 0, failedLoginAttempts: 0, lockedUntil: null, studentRecord: { id: 'fictional-other-record' } });
   for (const user of state) user.passwordHash = await hash;
   const calls = { updates: 0, mail: [] };
   const db = { user: {
-    findUnique: async ({ where }) => state.find(u => matches(u, where)) || null,
+    findUnique: async ({ where }) => structuredClone(state.find(u => matches(u, where)) || null),
     count: async ({ where }) => state.filter(u => matches(u, where)).length,
     findMany: async ({ where }) => state.filter(u => matches(u, where)),
     update: async ({ where, data }) => {
@@ -65,12 +66,14 @@ async function harness(t) {
     }
   }, studentRecord: { count: async ({ where } = {}) => state.map(u => u.studentRecord).filter(s => s && matches(s, where)).length } };
   let enabled = true;
+  let clock=Date.now(),presentationConfig=null,failMail=false;
+  const challenges=new ChallengeStore({now:()=>clock});
   const config = { secret: randomBytes(32).toString('hex') };
   const mockedRuntime = { ...runtime, getDemoRuntime: () => enabled ? config : null };
   const prismaMock = { PrismaClient: function () { return db; } };
   const authMiddleware = load('middleware/requireAuth.js', { '@prisma/client': prismaMock, '../demo/runtime': mockedRuntime });
-  const mocks = { '@prisma/client': prismaMock, '../middleware/requireAuth': authMiddleware, '../demo/runtime': mockedRuntime,
-    '../utils/mailer': { sendVerificationCode: async (...args) => calls.mail.push(args),
+  const mocks = { '../utils/verificationPolicy':{...require('../../utils/verificationPolicy'),now:()=>clock}, '../demo/verification':{ChallengeStore:function(){return challenges;}}, '../demo/presentation':{...presentationModule,getPresentationConfig:()=>presentationConfig}, '@prisma/client': prismaMock, '../middleware/requireAuth': authMiddleware, '../demo/runtime': mockedRuntime,
+    '../utils/mailer': { sendVerificationCode: async (...args) => {calls.mail.push(args);if(failMail)throw Error('Injected mail failure');},
       sendPasswordResetLink: async (...args) => calls.mail.push(args) } };
   const app = express();
   app.use(express.json(), cookieParser());
@@ -78,6 +81,8 @@ async function harness(t) {
   app.use('/api/auth', load('routes/auth.js', mocks));
   app.use('/api/admin', load('routes/admin.js', mocks));
   app.use('/api/mycaps', load('routes/mycaps.js', mocks));
+  app.use('/api/student', load('routes/student.js', mocks));
+  app.use(express.static(path.join(__dirname,'../../public')));
   const server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -87,11 +92,12 @@ async function harness(t) {
       method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined
     });
-    return { status: response.status, headers: response.headers, cookie: response.headers.get('set-cookie')?.split(';')[0],
-      body: await response.json().catch(() => null) };
+    return { status: response.status, headers: response.headers, cookie: response.headers.getSetCookie().find(c=>c.startsWith('token=')&&!c.startsWith('token=;'))?.split(';')[0],
+      body: await response.json().catch(() => null), cookies:response.headers.getSetCookie().map(c=>c.split(';')[0]) };
   }
-  const login = async (role = 'student') => request('/api/demo/login', { body: { email: identities[role].email, password } });
-  return { state, calls, config, request, login, password, setEnabled: value => { enabled = value; } };
+  const begin = async (role='student',cookie) => request('/api/demo/login',{body:{email:identities[role].email,password},cookie});
+  const login = async (role='student') => {const pending=await begin(role);if(pending.status!==200)return pending;return request('/api/demo/verify-code',{cookie:pending.cookies.find(c=>c.startsWith('demo_pending=')),body:{code:pending.body.demoCode}});};
+  return { url:`http://127.0.0.1:${server.address().port}`, state, calls, config, request, login, begin, challenges, advanceTime:ms=>{clock+=ms;}, setPresentation:config=>{presentationConfig=config;}, setMailFailure:value=>{failMail=value;}, password, setEnabled: value => { enabled = value; } };
 }
 
 module.exports = { harness };

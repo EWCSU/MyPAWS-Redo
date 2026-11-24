@@ -48,18 +48,13 @@
     if (response.status === 401) { location.replace('/LoginUI/Main.html'); return null; }
     if (!response.ok) throw new Error('Unable to verify account.');
     const account = await response.json();
-    if (account.demo) {
-      const notice = document.createElement('aside'); notice.className = 'demo-notice'; notice.setAttribute('role', 'note');
-      notice.textContent = 'Fictional class demonstration. Degree-audit accuracy is pending cross-verification against official PAWS reports. MyCAPS changes stay in this browser session.';
-      header.after(notice);
-    }
     return account;
   }).catch(error => { status.textContent = error.message; return null; });
   document.getElementById('portalLogout').addEventListener('click', async () => {
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unable to log out. Please try again.');
-      try { sessionStorage.removeItem('mypaws-demo-plan-v1'); } catch {}
+      try { sessionStorage.removeItem('mypaws-demo-plan-v1'); sessionStorage.removeItem('mypaws-demo-plan-v3'); } catch {}
       location.replace('/LoginUI/Main.html');
     } catch (error) { status.textContent = error.message; }
   });

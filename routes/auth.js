@@ -9,6 +9,7 @@ const { isDemoIdentity } = require('../demo/runtime');
 const { identities } = require('../demo/fixture');
 
 const crypto = require('crypto'); // built into node tht gives us a random # generator
+const {CODE_EXPIRY_MS,RESEND_COOLDOWN_MS,generateCode,now:verificationNow}=require('../utils/verificationPolicy');
 const {
     sendVerificationCode,
     sendPasswordResetLink
@@ -33,7 +34,12 @@ const verifyLimiter = rateLimit({
   message: { error: 'Too many attempts, please try again later.' },
 });
 
-const CODE_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+// Opaque pending grants authorize resending only, never an authenticated session.
+const pendingRegular=new Map();
+const regularCookie={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/api/auth'};
+const pendingKey=value=>crypto.createHash('sha256').update(String(value)).digest('hex');
+function pruneRegular(){for(const [key,row]of pendingRegular)if(row.expires<=verificationNow())pendingRegular.delete(key);}
+const resendLimiter=rateLimit({windowMs:15*60*1000,max:5,message:{error:'Too many code requests. Please try again later.'}});
 const resetLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
@@ -116,7 +122,9 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
 
     // Password is correct: generate a 6-digit code instead of logging in right away
-    const code = crypto.randomInt(100000, 1000000).toString();
+    pruneRegular();
+    if(pendingRegular.size>=2000)return res.status(503).json({error:'Please try again later.'});
+    const code = generateCode();
     const codeHash = await bcrypt.hash(code, 10);
 
     await prisma.user.update({
@@ -132,7 +140,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     try {
       await sendVerificationCode(user.email, code);
     } catch (mailErr) {
-      console.error('Email send error:', mailErr);
+      console.error('Email send failed.');
       await prisma.user.update({
         where: { id: user.id },
         data: { twoFactorCode: null, twoFactorExpires: null },
@@ -140,7 +148,11 @@ router.post('/login', loginLimiter, async (req, res) => {
       return res.status(500).json({ error: 'Could not send verification code.' });
     }
 
-    return res.json({ requiresVerification: true, email: user.email });
+    const pending=crypto.randomBytes(32).toString('hex');
+    pendingRegular.delete(pendingKey(req.cookies?.regular_verification));
+    pendingRegular.set(pendingKey(pending),{userId:user.id,version:user.sessionVersion,expires:verificationNow()+CODE_EXPIRY_MS,resendAt:verificationNow()+RESEND_COOLDOWN_MS});
+    res.cookie('regular_verification',pending,{...regularCookie,maxAge:CODE_EXPIRY_MS});
+    return res.json({ requiresVerification: true, email: user.email, resendAfter:60 });
   } catch (err) {
     console.error('Login error:', err);
     return res.status(500).json({ error: 'Something went wrong.' });
@@ -164,10 +176,12 @@ router.post('/verify-code', verifyLimiter, async (req, res) => {
     if (!codeMatches) return failure();
 
     // Code is valid: clear it so it can't be reused, then log the user in
-    await prisma.user.update({
-      where: { id: user.id },
+    const claimed=await prisma.user.updateMany({
+      where: { id: user.id,twoFactorCode:user.twoFactorCode,twoFactorExpires:{gt:new Date()} },
       data: { twoFactorCode: null, twoFactorExpires: null },
     });
+    if(claimed.count!==1)return failure();
+    pendingRegular.delete(pendingKey(req.cookies?.regular_verification));res.clearCookie('regular_verification',regularCookie);
 
     
 const token = jwt.sign(
@@ -194,13 +208,37 @@ const token = jwt.sign(
     role: user.role
   }
 });
+
   } catch (err) {
     console.error('Verify error:', err);
     return res.status(500).json({ error: 'Something went wrong.' });
   }
 });
 
+router.post('/resend-code',resendLimiter,async(req,res)=>{
+  pruneRegular();const key=pendingKey(req.cookies?.regular_verification),pending=pendingRegular.get(key);
+  if(!pending)return res.status(401).json({error:'Please sign in again to request a code.'});
+  if(pending.resendAt>verificationNow())return res.status(429).json({error:'Please wait before requesting another code.',retryAfter:Math.ceil((pending.resendAt-verificationNow())/1000)});
+  // Reserve before any await so concurrent requests cannot send multiple emails.
+  pending.resendAt=verificationNow()+RESEND_COOLDOWN_MS;
+  try {
+    const user=await prisma.user.findUnique({where:{id:pending.userId}});
+    if(!user||isDemoIdentity(user)||user.sessionVersion!==pending.version||!user.twoFactorCode||!user.twoFactorExpires||user.twoFactorExpires<Date.now())return res.status(401).json({error:'Please sign in again.'});
+    let code=generateCode();while(await bcrypt.compare(code,user.twoFactorCode))code=generateCode();
+    const hash=await bcrypt.hash(code,10);
+    if(pendingRegular.get(key)!==pending)return res.status(401).json({error:'Please sign in again.'});
+    const replaced=await prisma.user.updateMany({where:{id:user.id,sessionVersion:pending.version,twoFactorCode:user.twoFactorCode,twoFactorExpires:{gt:new Date()}},data:{twoFactorCode:hash,twoFactorExpires:new Date(Date.now()+CODE_EXPIRY_MS)}});
+    if(replaced.count!==1)return res.status(401).json({error:'Please sign in again.'});
+    try{await sendVerificationCode(user.email,code);}catch{await prisma.user.updateMany({where:{id:user.id,twoFactorCode:hash},data:{twoFactorCode:null,twoFactorExpires:null}});return res.status(503).json({error:'Unable to send the verification code.'});}
+    pending.expires=verificationNow()+CODE_EXPIRY_MS;
+    res.cookie('regular_verification',req.cookies.regular_verification,{...regularCookie,maxAge:CODE_EXPIRY_MS});
+    return res.json({requiresVerification:true,resendAfter:60});
+  }catch{return res.status(503).json({error:'Unable to request a code.'});}
+});
+
 router.post('/logout', (req, res) => {
+  pendingRegular.delete(pendingKey(req.cookies?.regular_verification));res.clearCookie('regular_verification',regularCookie);
+  res.clearCookie('demo_pending',{path:'/api/demo'});res.clearCookie('demo_presentation',{path:'/api/demo'});
   res.clearCookie('token');
   return res.json({ message: 'Logged out.' });
 });
@@ -260,10 +298,7 @@ router.post("/forgot-password", resetLimiter, async (req, res) => {
             try {
                 await sendPasswordResetLink(email, token);
             } catch (emailError) {
-                console.error(
-                    "Password reset email failed:",
-                    emailError
-                );
+                console.error("Password reset email failed.");
 
                 await prisma.user.updateMany({
                     where: {

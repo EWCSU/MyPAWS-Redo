@@ -1,42 +1,44 @@
-# MyPAWS Redo class demonstration
+# Class demo access
 
-On the demo website, choose **Student Demo** or **Admin Demo**, then **Login**.
-When public demo credentials are enabled, the shared credentials are filled in
-from the server's runtime configuration. No account creation, Gmail access,
-installation, import, or local database setup is needed by visitors.
+The existing public site is https://mypaws-class-demo.onrender.com. The refined
+two-student implementation is local and has NOT been deployed automatically.
 
-Both accounts are fictional:
+Choose Alex, Jordan, or Demo Admin. Read the labeled credentials, type BOTH email
+and password into the empty fields, and select Sign In. Selection alone neither
+fills inputs nor sends authentication requests. The submitted credentials are
+verified through /api/demo/login. Manually enter the six-digit code displayed
+on the verification screen, then select Verify & Continue. Public demo login
+sends no email. Private presentation verification remains disabled by default.
+See [final release instructions](final-release.md) for the current release status.
 
 | Account | Email | Access |
 | --- | --- | --- |
-| Student Demo | student@mypaws-demo.invalid | Academic pages, display settings, browser-session MyCAPS |
-| Admin Demo | admin@mypaws-demo.invalid | Synthetic account overview/list; read-only |
+| Alex Demo | student@mypaws-demo.invalid | Own academic records and browser-session planner |
+| Jordan Demo | student2@mypaws-demo.invalid | Own academic records and browser-session planner |
+| Admin Demo | admin@mypaws-demo.invalid | Synthetic student overview/list, read-only |
 
-Passwords are never committed. For local operator access, read the two
-`DEMO_*_PASSWORD` values in the Git-ignored `.env.demo.local` file. For hosted
-access, they are generated and held in the Render service's environment settings.
-With `DEMO_PUBLISH_CREDENTIALS=true`, the server intentionally makes ONLY those
-two public demo passwords available to the login chooser after checking their
-stored hashes. Database and signing credentials are never published.
+Passwords are not committed. Local operators obtain them from ignored
+.env.demo.local; hosted values are in the Render service environment. With
+DEMO_PUBLISH_CREDENTIALS=true, only shared synthetic login codes are displayed
+after hash verification. Never reuse private passwords. Database/signing secrets
+are never returned to the browser.
 
-The Student Dashboard shows 72 completed, 15 in-progress, and 33 remaining credits
-out of an illustrative 120-credit curriculum. The source overall and major GPA
-are 3.5. Degree Audit, Coursework, Remaining Requirements, MyCAPS, and Settings
-use the existing interface. Academic data is entirely invented; official PAWS
-accuracy is still pending cross-verification. This is not an official CSUSB audit.
+The Dashboard shows name/program, overall GPA, one audit-section status graphic,
+Next Steps, and four academic links. It makes no graduation-percentage or
+academic-standing inference; standing is omitted because the API lacks it.
+Detailed CSUSB/major GPA and units are under Latest audit academic details on
+Degree Audit, explicitly separate from any historical report selected there.
 
-MyCAPS changes stay in `sessionStorage` for that tab/browser session. They survive
-reloads but do not write to PostgreSQL, change another visitor's plan, or change
-audit status. Use **Reset demo plan** to restore the 11 starting planned courses.
-Logging out/signing in starts again at the baseline. Separate browser contexts
-have separate plans. Browsers may clone sessionStorage when duplicating a tab,
-but subsequent edits remain independent. All tabs in a browser context share
-the authentication cookie, so changing roles/logging out affects those tabs.
+Alex: 108 completed, 9 in-progress and 3 missing units; overall GPA 3.574.
+Jordan: 33 completed, 13 in-progress and 74 missing units; overall GPA 2.988.
+All source values reconcile with fictional course ledgers. Official PAWS accuracy
+remains pending cross-verification; this is not an official graduation result.
 
-Demo Admin cannot unlock, modify, delete, export, or access student academic APIs.
-Restrictions are enforced by the server even when requests are made directly.
-Sessions expire after 30 minutes; sign in again through the chooser if needed.
+MyCAPS edits survive reloads within the tab/browser session, never write to the
+shared database, and never change audit status. Reset restores that student's
+baseline. Login/logout clears the plan; separate browser contexts are isolated.
+Same-browser tabs continue to share their authentication cookie.
 
-Regular accounts retain their existing email-code login and password recovery.
-The normal login option remains available; it does not grant access to the local
-solo database through the demo deployment.
+Admin cannot unlock, modify, delete, export or read student academic pages.
+Backend restrictions apply to direct requests too. Regular account login,
+Gmail verification, lockouts and password recovery are unchanged.

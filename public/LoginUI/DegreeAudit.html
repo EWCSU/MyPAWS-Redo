@@ -166,7 +166,9 @@
     .warning { color: #854d0e; background: #fef9c3; padding: 10px; }
   </style>
 
-  <script src="DegreeAudit.js" defer></script>
+  <script src="DemoPlanner.js" defer></script>
+<script src="AuditReport.js" defer></script>
+<script src="DegreeAudit.js" defer></script>
   <link rel="stylesheet" href="StudentShell.css">
 </head>
 
@@ -175,7 +177,7 @@
 
   <main>
     <p class="muted">STUDENT PORTAL / DEGREE AUDIT</p>
-    <h1>My Degree Audit</h1><div class="portal-tools"><button type="button" data-print>Print / Save PDF</button><a href="RunDegreeAudit.html">Manage audits</a></div><aside class="portal-legend" aria-label="Requirement status legend"><span class="legend-complete">✓ Completed</span><span class="legend-progress">◷ In progress</span><span class="legend-needed">! Needs attention</span></aside>
+    <h1>My Degree Audit</h1><div class="portal-tools"><button type="button" data-print>Print / Save PDF</button><a href="RunDegreeAudit.html">Manage audits</a></div><aside class="portal-legend" aria-label="Requirement status legend"><span class="legend-complete">✓ Completed</span><span class="legend-progress">◷ In progress</span><span class="legend-needed">! Needs attention</span><span>Exempt</span></aside>
 
     <section class="card">
       <h2 id="programTitle">Loading degree program...</h2>
@@ -184,6 +186,11 @@
     </section>
 
 <section class="card" aria-labelledby="summaryHeading">
+  <details id="academicDetails" class="card">
+    <summary>Latest audit academic details</summary>
+    <p class="muted">GPA and units from your latest academic record.</p>
+    <dl id="academicDetailsValues"><dt>Status</dt><dd>Open to load academic details.</dd></dl>
+  </details>
   <h2 id="summaryHeading">Degree Requirement Summary</h2>
 
   <div class="summary-grid">
@@ -208,6 +215,7 @@
     </div>
   </div>
 
+  <div class="summary-stat"><span>Exempt</span><strong id="exemptCount">—</strong></div>
   <p class="muted" id="summaryNote">
     Loading requirement summary...
   </p>
@@ -216,19 +224,13 @@
     <section aria-labelledby="requirementsHeading">
       <h2 id="requirementsHeading">Degree Requirements</h2>
       <p class="muted">
-        Select a requirement to view its subrequirements
-        and associated coursework.
+        Select a requirement to view its coursework.
       </p>
 
       <div id="requirements" aria-live="polite">
         Loading your academic requirements...
       </div>
     </section>
-
-    <p class="muted">
-      Academic prototype using provided test data.
-      Review remaining requirements and discuss any discrepancies with your advisor.
-    </p>
   </main>
 </body>
 </html>

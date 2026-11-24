@@ -3,15 +3,15 @@ const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { readConfig, DATABASE_NAME } = require('../demo/config');
-const { setupDemo } = require('../demo/setup');
-const { identities, buildFixture } = require('../demo/fixture');
+const { setupDemo, nestedAudit } = require('../demo/setup');
+const { identities, buildFixture, buildLegacyFixture } = require('../demo/fixture');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 function config() {
   return { url: `postgresql://unused:unused@localhost:5432/${DATABASE_NAME}?schema=public`,
     approved: DATABASE_NAME, passwords: { STUDENT: `Student9${randomBytes(12).toString('hex')}`,
-      ADMIN: `Admin9${randomBytes(12).toString('hex')}` } };
+      STUDENT2: `Earlier9${randomBytes(12).toString('hex')}`, ADMIN: `Admin9${randomBytes(12).toString('hex')}` } };
 }
 function matches(row, where) {
   return Object.entries(where).every(([key, value]) => {
@@ -50,6 +50,11 @@ function database({ name = DATABASE_NAME, failCreate = false } = {}) {
           }
           return row;
         },
+        update: async ({ where, data }) => {
+          const row = find(where)[0];
+          for (const [key, value] of Object.entries(data)) row[key] = value?.increment ? row[key] + value.increment : value;
+          return row;
+        },
         deleteMany: async ({ where }) => { next[model] = next[model].filter(row => !matches(row, where)); }
       };
     }
@@ -63,7 +68,7 @@ function database({ name = DATABASE_NAME, failCreate = false } = {}) {
 test('configuration rejects solo URLs, missing approval, schema changes, and regular-target overlap', () => {
   const cfg = config();
   const env = { DEMO_DATABASE_URL: cfg.url, DEMO_DATABASE_WRITE_APPROVED: DATABASE_NAME,
-    DEMO_STUDENT_PASSWORD: cfg.passwords.STUDENT, DEMO_ADMIN_PASSWORD: cfg.passwords.ADMIN };
+    DEMO_STUDENT_PASSWORD: cfg.passwords.STUDENT, DEMO_STUDENT2_PASSWORD: cfg.passwords.STUDENT2, DEMO_ADMIN_PASSWORD: cfg.passwords.ADMIN };
   assert.equal(readConfig(env, { write: true }).target.database, DATABASE_NAME);
   for (const patch of [ { DEMO_DATABASE_URL: undefined },
     { DEMO_DATABASE_URL: cfg.url.replace(DATABASE_NAME, 'mypaws_redo_solo') },
@@ -87,7 +92,7 @@ test('CLI preview succeeds with an unreachable target without credentials or a d
   assert.ok(!result.stdout.includes('postgresql://'));
 });
 
-test('setup twice retains exactly two accounts, one student/audit/plan, hashes, and plan edits', async () => {
+test('setup twice retains exactly three accounts, two students/audits/plans, hashes, and plan edits', async () => {
   const db = database(), cfg = config();
   await setupDemo(db, cfg);
   const hash = db.state.user[0].passwordHash;
@@ -96,12 +101,12 @@ test('setup twice retains exactly two accounts, one student/audit/plan, hashes, 
   assert.equal(bcrypt.getRounds(hash), 12);
   db.state.academicPlan[0].courses.create[0].notes = 'Visitor edit';
   await setupDemo(db, cfg);
-  assert.deepEqual(Object.values(db.state).map(rows => rows.length), [2, 1, 1, 1]);
+  assert.deepEqual(Object.values(db.state).map(rows => rows.length), [3, 2, 2, 2]);
   assert.equal(db.state.user[0].passwordHash, hash);
   assert.equal(db.state.academicPlan[0].courses.create[0].notes, 'Visitor edit');
   const reqs = db.state.degreeAudit[0].requirements.create;
-  assert.equal(reqs.length, 9);
-  assert.equal(reqs.flatMap(r => r.subrequirements.create).length, 40);
+  assert.equal(reqs.length, 23);
+  assert.equal(reqs.flatMap(r => r.subrequirements.create).length, 39);
 });
 
 test('explicit reset restores plan and clears demo challenges while revoking sessions', async () => {
@@ -111,11 +116,11 @@ test('explicit reset restores plan and clears demo challenges while revoking ses
   db.state.user[0].twoFactorCode = 'old challenge';
   const updated = config();
   await setupDemo(db, updated, { reset: true });
-  assert.equal(db.state.academicPlan[0].courses.create.length, 11);
+  assert.equal(db.state.academicPlan[0].courses.create.length, 1);
   assert.equal(db.state.user[0].sessionVersion, 1);
   assert.equal(db.state.user[0].twoFactorCode, null);
   assert.ok(await bcrypt.compare(updated.passwords.STUDENT, db.state.user[0].passwordHash));
-  assert.equal(db.state.degreeAudit.length, 1);
+  assert.equal(db.state.degreeAudit.length, 2);
 });
 
 test('unexpected records, identity collisions, and wrong connected database fail without writes', async () => {
@@ -139,4 +144,49 @@ test('transaction failure rolls back accounts and graph; approval is checked bef
   const fresh = database();
   await assert.rejects(setupDemo(fresh, cfg), /writes require/);
   assert.equal(fresh.transactions, 0);
+});
+
+test('v1 upgrade requires explicit approval, preserves existing passwords, and is repeatable', async () => {
+  const db = database(), cfg = config(), legacy = buildLegacyFixture();
+  const passwordHash = await bcrypt.hash(cfg.passwords.STUDENT, 12);
+  db.state.user.push({ ...identities.student, passwordHash, sessionVersion: 4 });
+  db.state.user.push({ ...identities.admin, passwordHash, sessionVersion: 2 });
+  db.state.studentRecord.push(legacy.student);
+  db.state.degreeAudit.push(nestedAudit(legacy));
+  db.state.academicPlan.push({ id: legacy.plan.id, studentRecordId: legacy.student.id, courses: { create: legacy.plan.courses } });
+  const before = structuredClone(db.state);
+  await assert.rejects(setupDemo(db, cfg));
+  assert.deepEqual(db.state, before);
+  await setupDemo(db, cfg, { upgrade: true });
+  assert.equal(db.state.user.find(u => u.id === identities.student.id).passwordHash, passwordHash);
+  assert.equal(db.state.user.find(u => u.id === identities.admin.id).passwordHash, passwordHash);
+  assert.equal(db.state.user.find(u => u.id === identities.student.id).sessionVersion, 5);
+  assert.equal(db.state.studentRecord[0].name, 'Alex Demo');
+  assert.deepEqual(Object.values(db.state).map(rows => rows.length), [3, 2, 2, 2]);
+  const upgraded = structuredClone(db.state);
+  await setupDemo(db, cfg, { upgrade: true });
+  assert.deepEqual(db.state, upgraded);
+});
+
+test('upgrade refuses altered legacy academic data and rolls back completely', async () => {
+  const db = database(), legacy = buildLegacyFixture();
+  db.state.studentRecord.push(legacy.student);
+  const audit = nestedAudit(legacy);
+  audit.requirements.create[0].sourceData.NEEDHRS = '999';
+  db.state.degreeAudit.push(audit);
+  const before = structuredClone(db.state);
+  await assert.rejects(setupDemo(db, config(), { upgrade: true }), /differs from the known synthetic fixture/);
+  assert.deepEqual(db.state, before);
+});
+
+test('failure while replacing the legacy graph preserves its records and account hashes', async () => {
+  const db = database({ failCreate: true }), legacy = buildLegacyFixture(), cfg = config();
+  db.state.user.push({ ...identities.student, passwordHash: 'existing-hash-sentinel', sessionVersion: 3 });
+  db.state.user.push({ ...identities.admin, passwordHash: 'admin-hash-sentinel', sessionVersion: 2 });
+  db.state.studentRecord.push(legacy.student);
+  db.state.degreeAudit.push(nestedAudit(legacy));
+  db.state.academicPlan.push({ id: legacy.plan.id, studentRecordId: legacy.student.id, courses: { create: legacy.plan.courses } });
+  const before = structuredClone(db.state);
+  await assert.rejects(setupDemo(db, cfg, { upgrade: true }), /Injected failure/);
+  assert.deepEqual(db.state, before);
 });

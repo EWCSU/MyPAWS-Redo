@@ -113,7 +113,7 @@ for (const value of values) {
 const actionCell = document.createElement("td");
 
 if (data.readOnly) {
-    actionCell.textContent = 'Read-only demo — unlocking disabled';
+    actionCell.textContent = 'Read-only demo (unlocking disabled)';
 } else if (account.status === "Temporarily Locked") {
     const unlockButton = document.createElement("button");
 

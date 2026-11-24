@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process');
 const dotenv = require('dotenv');
 const bcrypt = require('bcrypt');
 const { readConfig } = require('../demo/config');
-const { identities, buildFixture } = require('../demo/fixture');
+const { identities, buildFixture, passwordKey } = require('../demo/fixture');
 const { setupDemo, assertOwnership } = require('../demo/setup');
 const { organizeAudit, remainingRequirements } = require('../utils/auditLogic');
 const { auditGpa } = require('../utils/auditGpa');
@@ -36,8 +36,8 @@ async function main() {
     assert.equal(migrations[0].count, 8);
     await setupDemo(prisma, config);
     const firstCounts = await counts();
-    assert.deepEqual(firstCounts, { user: 2, studentRecord: 1, degreeAudit: 1, degreeRequirement: 9,
-      degreeSubrequirement: 40, auditCourse: 29, allowedCourseRule: 12, academicPlan: 1, plannedCourse: 11 });
+    assert.deepEqual(firstCounts, { user: 3, studentRecord: 2, degreeAudit: 2, degreeRequirement: 46,
+      degreeSubrequirement: 78, auditCourse: 53, allowedCourseRule: 25, academicPlan: 2, plannedCourse: 25 });
     const beforeUsers = await prisma.user.findMany({ orderBy: { id: 'asc' } });
     await setupDemo(prisma, config);
     await Promise.all([setupDemo(prisma, config), setupDemo(prisma, config)]);
@@ -47,17 +47,17 @@ async function main() {
       const user = await prisma.user.findUnique({ where: { id: identity.id } });
       assert.equal(user.role, identity.role);
       assert.equal(bcrypt.getRounds(user.passwordHash), 12);
-      assert.ok(await bcrypt.compare(config.passwords[identity.role], user.passwordHash));
+      assert.ok(await bcrypt.compare(config.passwords[passwordKey(identity)], user.passwordHash));
     }
     const audit = await prisma.degreeAudit.findUnique({ where: { id: fixture.audit.id }, include: {
       requirements: { include: { subrequirements: { include: { courses: true, allowableCourseRules: true } } } }
     } });
-    assert.equal(organizeAudit(audit).requirements.length, 9);
+    assert.equal(organizeAudit(audit).requirements.length, 23);
     const remaining = remainingRequirements(audit).flatMap(r => r.subrequirements);
-    assert.equal(remaining.filter(s => s.status === 'in-progress').length, 5);
-    assert.equal(remaining.filter(s => s.status === 'unfulfilled').length, 11);
+    assert.equal(remaining.filter(s => s.status === 'in-progress').length, 3);
+    assert.equal(remaining.filter(s => s.status === 'unfulfilled').length, 1);
     for (const req of audit.requirements.filter(r => r.sourceData.GOTGPA !== undefined)) {
-      assert.equal(auditGpa(req.sourceData).value, 3.5);
+      assert.equal(auditGpa(req.sourceData).value, Number(req.sourceData.GOTGPA));
     }
     const course = await prisma.plannedCourse.findUnique({ where: { id: fixture.plan.courses[0].id } });
     await prisma.plannedCourse.update({ where: { id: course.id }, data: { notes: 'Temporary demo verification edit' } });

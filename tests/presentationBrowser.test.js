@@ -1,0 +1,32 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomBytes}=require('node:crypto');
+const {harness}=require('./helpers/demoHttp');
+const {identities}=require('../demo/fixture');
+test('Chrome verifies private code privacy and public resend/manual-entry behavior', {timeout:90000},async t=>{
+  const h=await harness(t),key=randomBytes(32).toString('hex'),privateEmail='presenter@fictional.invalid';h.setPresentation({key,email:privateEmail});
+  const {chromium}=require('playwright-core');const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  t.after(()=>browser.close());const context=await browser.newContext(),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(h.url+'/LoginUI/Presentation.html');await page.getByLabel('Private access key').fill(key);
+  await page.getByRole('button',{name:'Enable Email Verification',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('presentationMessage').textContent.includes('authorized'));
+  await page.getByRole('link',{name:'Return to Sign In'}).click();
+  async function signIn(){await page.getByRole('button',{name:'Alex',exact:true}).click();await page.getByLabel('Email',{exact:true}).fill(identities.student.email);await page.getByLabel('Password',{exact:true}).fill(h.password);await page.getByRole('button',{name:'Sign In',exact:true}).click();await page.getByRole('heading',{name:'Verify Your Identity',exact:true}).waitFor();}
+  await signIn();assert.equal(h.calls.mail.length,1);assert.equal(await page.locator('#publicDemoCode').isVisible(),false);
+  assert.equal(await page.locator('#demoVerificationCode').innerText(),'');assert.equal(await page.locator('#code').getAttribute('type'),'password');
+  assert.doesNotMatch(await page.locator('body').innerText(),new RegExp(privateEmail));
+  assert.equal((await context.request.get(h.url+'/api/auth/me')).status(),401);
+  await page.getByLabel('Verification Code',{exact:true}).fill(h.calls.mail[0][1]);await page.getByRole('button',{name:'Verify & Continue',exact:true}).click();
+  await page.waitForURL('**/StudentDashboard.html');await page.getByRole('button',{name:'Log out',exact:true}).click();await page.waitForURL('**/Main.html');
+  await page.clock.install();await signIn();assert.equal(h.calls.mail.length,1);await page.locator('#publicDemoCode').waitFor();
+  const first=await page.locator('#demoVerificationCode').innerText();assert.match(first,/^\d{6}$/);
+  assert.equal(await page.getByLabel('Verification Code',{exact:true}).inputValue(),'');
+  assert.equal(await page.getByRole('button',{name:/Resend Code/}).isDisabled(),true);
+  h.advanceTime(61000);await page.clock.fastForward(61000);await page.getByRole('button',{name:'Resend Code',exact:true}).click();
+  await page.waitForFunction(old=>document.getElementById('demoVerificationCode').textContent!==old,first);
+  const next=await page.locator('#demoVerificationCode').innerText();assert.notEqual(next,first);
+  await page.getByLabel('Verification Code',{exact:true}).fill(first);await page.getByRole('button',{name:'Verify & Continue',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('message').textContent.includes('Invalid or expired'));
+  await page.getByLabel('Verification Code',{exact:true}).fill(next);await page.getByRole('button',{name:'Verify & Continue',exact:true}).click();await page.waitForURL('**/StudentDashboard.html');
+  assert.deepEqual(errors,[]);
+});

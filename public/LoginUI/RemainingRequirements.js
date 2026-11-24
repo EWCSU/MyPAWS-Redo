@@ -116,13 +116,15 @@ for (const pattern of patterns) {
 course.appendChild(historyStatus);
 const check = eligibility[pattern];
 if (check) {
-  course.appendChild(makeElement("p", "warning", check.message));
+  const pending=(check.requirements||[]).filter(r=>check.operator==='any'&&check.eligibility==='pending'?r.eligibility==='pending':!r.satisfied).map(r=>r.courseCode+(r.kind==='corequisite'?' (corequisite)':r.minimumGrade?` (${r.minimumGrade} or better)`:''));
+  course.appendChild(makeElement("p", "muted", check.eligibility ?
+    check.eligibility==='satisfied'?'Prerequisites met':check.eligibility==='pending'?'Complete '+pending.join(', '):check.eligibility==='missing'?'Needs '+pending.join(', '):'Confirm prerequisites with an advisor' : check.message));
   const catalog = makeElement("a", "", "Review official prerequisites" );
   catalog.href = check.source;
   catalog.target = "_blank";
   catalog.rel = "noopener noreferrer";
   course.appendChild(catalog);
-  if (check.requirements.length && check.status !== "recorded-prerequisites-met") {
+  if (!check.eligibility && check.requirements.length && check.status !== "recorded-prerequisites-met") {
     course.appendChild(makeElement("p", "", check.operator === "any"
       ? "Complete one of these alternatives:" : "Required before this course:"));
     for (const prerequisite of check.requirements.filter(r => !r.satisfied)) {
@@ -159,7 +161,7 @@ if (
     "MyCAPS.html?courseCode=" +
     encodeURIComponent(pattern);
 
-  planLink.textContent = "Add to draft plan (eligibility unconfirmed)";
+  planLink.textContent = "Add to MyCAPS";
   planLink.className = "plan-option";
 
   course.appendChild(planLink);
@@ -222,7 +224,7 @@ if (
 
 
   if (!sub.catalogGuidance || (sub.aCodedCoursePatterns || []).length) details.appendChild(createPatternSection(
-  "Potential courses from the imported audit",
+  "Course options",
   sub.aCodedCoursePatterns || [],
   sub.statusCode === "N",
   sub.courseEligibility || {}
@@ -250,6 +252,16 @@ if (
 }
 
 function createRequirement(req) {
+  if (req.candidates) {
+    const details=makeElement('details','requirement '+({N:'not-satisfied',I:'pending'}[req.statusCode]||''));
+    details.id='requirement-'+req.requirementCode;
+    details.appendChild(makeElement('summary','',req.title));
+    for(const reason of req.reasons||[])details.appendChild(makeElement('p','',reason));
+    if(req.candidates.length) details.appendChild(createPatternSection('Course options',req.candidates,true,req.subrequirements[0].courseEligibility));
+    else if(req.statusCode==='I')details.appendChild(makeElement('p','muted','Complete your enrolled coursework.'));
+    else details.appendChild(makeElement('p','muted','Review your degree audit for the remaining units or academic conditions.'));
+    return details;
+  }
   const details = makeElement("details", "requirement " +
     ({ N: "not-satisfied", I: "pending" }[req.statusCode] || "unknown"));
   details.id = "requirement-" + req.requirementCode;
@@ -351,7 +363,7 @@ for (const group of Object.values(
 
     $("requirementCount").textContent =
       `${requirements.length} requirement records ` +
-      "not yet confirmed complete across all academic categories.";
+      "remaining or covered by enrollment.";
     if (data.review) {
       $("programInfo").textContent = `${data.programTitle} - Official report reviewed ${formatDate(data.review.date)}`;
       $("requirementCount").textContent = data.review.description;
@@ -360,6 +372,26 @@ for (const group of Object.values(
     const container = $("requirementList");
     container.replaceChildren();
 
+    if (data.recommendations) {
+      const heading=makeElement('h2','','Course Recommendations');container.appendChild(heading);
+      for(const course of data.recommendations) {
+        const section=makeElement('section','course-recommendation');
+        section.appendChild(makeElement('h3','',course.courseCode+': '+course.courseTitle));
+        section.appendChild(makeElement('p','',course.units+' '+(course.units===1?'unit':'units')));
+        section.appendChild(makeElement('p','','Satisfies '+course.satisfies.join('; ')+'.'));
+        if(course.eligibility && course.eligibility.eligibility!=='satisfied'){const check=course.eligibility;const needs=check.requirements.filter(r=>!r.satisfied).map(r=>r.courseCode);section.appendChild(makeElement('p','muted',check.eligibility==='unverified'?'Prerequisites need confirmation':(check.eligibility==='pending'?'Complete ':'Needs ')+needs.join(', ')));}
+        const link=makeElement('a','plan-option','Add to MyCAPS');link.href='MyCAPS.html?courseCode='+encodeURIComponent(course.courseCode);section.appendChild(link);container.appendChild(section);
+      }
+      container.appendChild(makeElement('h2','','Requirements'));
+      for(const req of requirements) {
+        const item=makeElement('details','requirement');item.id='requirement-'+req.requirementCode;
+        item.appendChild(makeElement('summary','',req.title));
+        item.appendChild(makeElement('p','',req.statusCode==='I'?'Covered by enrollment':req.projectedMet?'Expected to Be Satisfied':'Still Needed'));
+        for(const reason of req.reasons)item.appendChild(makeElement('p','',reason));
+        container.appendChild(item);
+      }
+      return;
+    }
     const categories = [
       ["GENERAL EDUC", "General Education"],
       ["MAJOR", "Major Requirements"],

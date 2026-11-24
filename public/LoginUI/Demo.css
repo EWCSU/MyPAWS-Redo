@@ -4,7 +4,13 @@
 .demo-access button { font:inherit; border:1px solid #205ca7; border-radius:6px; padding:10px 14px; background:white; color:#183a63; cursor:pointer; }
 .demo-access button[aria-pressed=true] { background:#205ca7; color:white; }
 .demo-access #normalLogin { padding:4px 0; border:0; text-decoration:underline; background:transparent; }
+.demo-access select { width:100%; padding:10px; font:inherit; border:1px solid #8195ac; border-radius:6px; background:white; }
+#demoCredentials { overflow-wrap:anywhere; border-top:1px solid #c4d6ee; margin-top:16px; }
+#demoCredentials code { user-select:all; font-size:13px; }
 .demo-notice { margin:16px auto; max-width:1100px; padding:14px 20px; background:#edf3fc; color:#183a63; border-left:4px solid #2864ba; border-radius:5px; line-height:1.5; }
 .demo-notice p { margin:0; }
 #resetDemoPlan { margin:8px 0 16px; }
 @media(max-width:550px) { .demo-options button { flex:1; } .demo-notice { margin:12px 16px; } }
+.demo-code { border:1px solid #cbd8e7; background:#f4f7fc; padding:12px 16px; margin:16px 0; border-radius:8px; }
+.demo-code h3 { font-size:14px; margin:0 0 8px; }
+#demoVerificationCode { font-size:26px; letter-spacing:0.18em; color:#003c69; }

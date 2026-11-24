@@ -32,7 +32,7 @@ function renderCourses() {
     const searchable = [
       course.courseCode,
       course.courseTitle,
-      course.termCode,
+      course.relativeTerm || course.termCode,
       course.grade
     ].join(" ").toLowerCase();
 
@@ -48,8 +48,8 @@ function renderCourses() {
     const values = [
       course.courseCode,
       course.courseTitle || "Title not provided",
-      course.termCode,
-      course.grade,
+      course.relativeTerm || course.termCode,
+      course.grade==='RG'?'Enrolled':course.grade,
       course.credits,
       categoryLabels[course.category]
     ];
@@ -65,7 +65,7 @@ function renderCourses() {
 
   $("resultCount").textContent =
     `Showing ${matches.length} of ${allCourses.length} ` +
-    "distinct course signatures.";
+    "courses.";
 
   if (matches.length === 0) {
     const row = document.createElement("tr");

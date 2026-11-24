@@ -21,7 +21,7 @@ function readConfig(env = process.env, { write = false } = {}) {
     throw new Error(`Database writes require DEMO_DATABASE_WRITE_APPROVED=${DATABASE_NAME}.`);
   }
   const passwords = {};
-  if (write) for (const role of ['STUDENT', 'ADMIN']) {
+  if (write) for (const role of ['STUDENT', 'STUDENT2', 'ADMIN']) {
     const password = env[`DEMO_${role}_PASSWORD`];
     if (typeof password !== 'string' || password.length < 16 || Buffer.byteLength(password) > 72 ||
         !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {

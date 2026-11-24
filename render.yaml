@@ -19,6 +19,8 @@ services:
         value: "true"
       - key: DEMO_PUBLISH_CREDENTIALS
         value: "true"
+      - key: DEMO_PRESENTATION_ENABLED
+        value: "false"
       - key: DEMO_TRUST_PROXY_HOPS
         value: "1"
       - key: DEMO_DATABASE_WRITE_APPROVED
@@ -34,6 +36,8 @@ services:
       - key: DEMO_STUDENT_PASSWORD
         generateValue: true
       - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_STUDENT2_PASSWORD
         generateValue: true
 databases:
   - name: mypaws-demo-db

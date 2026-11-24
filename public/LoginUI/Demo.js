@@ -9,30 +9,34 @@
     const email = document.getElementById('email');
     const password = document.getElementById('password');
     const normal = document.getElementById('normalLogin');
+    const students = accounts.filter(account => account.role === 'STUDENT');
+    function select(account) {
+      window.pawsDemoSelection = account.email;
+      email.value = ''; email.readOnly = false; password.value = '';
+      document.getElementById('loginForm').hidden = false;
+      document.getElementById('codeForm').hidden = true;
+      document.querySelector('.forgot-password-link').hidden = true;
+      document.getElementById('message').textContent = '';
+      document.getElementById('demoCredentials').hidden = false;
+      document.getElementById('demoEmail').textContent = account.email;
+      document.getElementById('demoPassword').textContent = account.password || 'Ask your instructor for the shared password';
+      document.getElementById('demoInstructions').textContent = `${account.label} selected. Enter the displayed credentials to sign in.`;
+      normal.hidden = false; email.focus();
+    }
     section.querySelectorAll('[data-demo-role]').forEach(button => {
       button.addEventListener('click', () => {
-        const account = accounts.find(item => item.role === button.dataset.demoRole);
+        const student = button.dataset.demoRole === 'STUDENT';
+        const account = student ? students[Number(button.dataset.demoIndex)] : accounts.find(item => item.role === 'ADMIN');
         if (!account) return;
-        window.pawsDemoSelection = account.role;
-        email.value = account.email;
-        email.readOnly = true;
-        password.value = account.password || '';
-        document.getElementById('loginForm').hidden = false;
-        document.getElementById('codeForm').hidden = true;
-        document.querySelector('.forgot-password-link').hidden = true;
-        document.getElementById('message').textContent = '';
         section.querySelectorAll('[data-demo-role]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-        document.getElementById('demoInstructions').textContent = account.password
-          ? `${button.textContent} selected. Shared credentials are filled in; select Login.`
-          : `${button.textContent} selected. Enter the shared password supplied by your instructor.`;
-        normal.hidden = false;
-        (account.password ? document.querySelector('#loginForm button[type=submit]') : password).focus();
+        select(account);
       });
     });
     normal.addEventListener('click', () => {
       window.pawsDemoSelection = null;
       email.readOnly = false;
       email.value = ''; password.value = '';
+      document.getElementById('demoCredentials').hidden = true;
       document.querySelector('.forgot-password-link').hidden = false;
       section.querySelectorAll('[data-demo-role]').forEach(button => button.setAttribute('aria-pressed', 'false'));
       document.getElementById('demoInstructions').textContent = 'Regular accounts still require email verification.';

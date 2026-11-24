@@ -8,11 +8,12 @@ function id(key) {
 }
 const identities = {
   student: { id: id('student-user'), email: 'student@mypaws-demo.invalid', role: 'STUDENT' },
+  student2: { id: id('student2-user'), email: 'student2@mypaws-demo.invalid', role: 'STUDENT' },
   admin: { id: id('admin-user'), email: 'admin@mypaws-demo.invalid', role: 'ADMIN' }
 };
 const points = { A: 4, B: 3 };
 
-function buildFixture() {
+function buildLegacyFixture() {
   const groups = [
     ['GE', 'General education (illustrative)', 'GE', [
       ['ENG 1100', 'Written communication'], ['COMM 1000', 'Oral communication'],
@@ -110,4 +111,11 @@ function buildFixture() {
     totals: { required: 120, completed: 72, inProgress: 15, remaining: 33, gpa: 3.5 }
   };
 }
-module.exports = { id, identities, buildFixture };
+function buildFixtures() { return require('./students').buildStudentFixtures(id, identities); }
+function buildFixture(key = 'student') {
+  const fixture = buildFixtures().find(f => f.key === key);
+  if (!fixture) throw new Error('Unknown fictional student.');
+  return fixture;
+}
+function passwordKey(identity) { return identity.id === identities.student2.id ? 'STUDENT2' : identity.role; }
+module.exports = { id, identities, buildFixture, buildFixtures, buildLegacyFixture, passwordKey };

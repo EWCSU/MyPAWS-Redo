@@ -1,5 +1,15 @@
 # Deployment and redeployment
 
+For this finalized release, use [Final release and safe redeployment](final-release.md).
+It supersedes the older V2-only procedure below and includes the canonical V3
+academic update, backup/rollback, and default-disabled presentation verification.
+
+**Existing public deployment:** https://mypaws-class-demo.onrender.com.
+For the proposed two-student refinement, follow [the guarded v2 upgrade
+instructions](demo-v2-update.md). This update has not been deployed and needs
+owner approval before public database or hosting changes. Visitors now type the
+displayed shared credentials; the chooser no longer fills credential inputs.
+
 ## Platform
 
 `render.yaml` defines a NEW free Node.js web service and NEW free PostgreSQL 16
@@ -45,7 +55,7 @@ Do not replace this with a recursive copy of the entire local workspace.
 ## Environment
 
 The Blueprint generates independent random `JWT_SECRET`, `DEMO_JWT_SECRET`,
-`DEMO_STUDENT_PASSWORD`, and `DEMO_ADMIN_PASSWORD`; none are source literals.
+`DEMO_STUDENT_PASSWORD`, `DEMO_STUDENT2_PASSWORD`, and `DEMO_ADMIN_PASSWORD`; none are source literals.
 It references the NEW database's internal URL as `DEMO_DATABASE_URL` and sets:
 
     DEMO_ENABLED=true

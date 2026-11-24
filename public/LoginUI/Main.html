@@ -26,12 +26,18 @@
 
         <section id="demoAccess" class="demo-access" hidden aria-labelledby="demoHeading">
             <h2 id="demoHeading">Explore the class demo</h2>
-            <p>Entirely fictional records. No email verification needed.</p>
             <div class="demo-options">
-                <button type="button" data-demo-role="STUDENT">Student Demo</button>
-                <button type="button" data-demo-role="ADMIN">Admin Demo</button>
+                <button type="button" data-demo-role="STUDENT" data-demo-index="0">Alex</button>
+                <button type="button" data-demo-role="STUDENT" data-demo-index="1">Jordan</button>
+                <button type="button" data-demo-role="ADMIN">Demo Admin</button>
             </div>
             <p id="demoInstructions" role="status">Choose an account to begin.</p>
+            <div id="demoCredentials" hidden aria-label="Shared demo credentials">
+                <h3>Shared demo credentials</h3>
+                <p>Email: <code id="demoEmail"></code></p>
+                <p>Password: <code id="demoPassword"></code></p>
+                <p>Type these credentials below, then select Sign In.</p>
+            </div>
             <button type="button" id="normalLogin" hidden>Use regular account login</button>
         </section>
 
@@ -42,7 +48,7 @@
                 class="Textbox1"
                 type="email"
                 autocomplete="username"
-                placeholder="Enter your test account email"
+                placeholder="Enter your account email"
                 required
             >
 
@@ -63,14 +69,17 @@
        </p>
 
             <button class="Login" type="submit">
-                Login
+                Sign In
             </button>
         </form>
 
         <form id="codeForm" class="Input-form"
               hidden>
-            <h2>Email Verification</h2>
-            <p>Enter the six-digit code sent to your email.</p>
+            <h2>Verify Your Identity</h2>
+            <p>Enter the six-digit verification code.</p>
+            <section id="publicDemoCode" class="demo-code" hidden aria-labelledby="demoCodeHeading">
+              <h3 id="demoCodeHeading">Demo Verification Code</h3><strong id="demoVerificationCode"></strong>
+            </section>
 
             <label class="label" for="code">
                 Verification Code
@@ -87,8 +96,9 @@
             >
 
             <button class="Login" type="submit">
-                Verify Code
+                Verify &amp; Continue
             </button>
+            <button type="button" id="resendCode">Resend Code</button>
             <p><a href="Main.html">Use a different account</a></p>
         </form>
 

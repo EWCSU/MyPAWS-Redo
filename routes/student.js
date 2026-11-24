@@ -11,6 +11,7 @@ const prisma = new PrismaClient();
 
 // All student routes require authentication.
 router.use(requireAuth);
+router.use(require('../services/studentAudit').studentRoutes);
 
 // Retrieve the currently logged-in student's information.
 router.get("/me", async (req, res) => {

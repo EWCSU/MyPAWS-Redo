@@ -25,7 +25,7 @@ test('demo runtime defaults off and refuses solo targets, missing or shared sign
 
 test('both demo identities receive scoped expiring HTTP-only sessions with no mail or account writes', async t => {
   const h = await harness(t);
-  for (const role of ['student', 'admin']) {
+  for (const role of ['student', 'student2', 'admin']) {
     const result = await h.login(role);
     assert.equal(result.status, 200);
     assert.equal(result.body.user.role, identities[role].role);
@@ -43,17 +43,17 @@ test('both demo identities receive scoped expiring HTTP-only sessions with no ma
 
 test('runtime credential publication is opt-in and returns only verified synthetic login codes', async t => {
   const h = await harness(t);
-  const names = ['DEMO_PUBLISH_CREDENTIALS', 'DEMO_STUDENT_PASSWORD', 'DEMO_ADMIN_PASSWORD'];
+  const names = ['DEMO_PUBLISH_CREDENTIALS', 'DEMO_STUDENT_PASSWORD', 'DEMO_STUDENT2_PASSWORD', 'DEMO_ADMIN_PASSWORD'];
   const before = Object.fromEntries(names.map(name => [name, process.env[name]]));
   t.after(() => names.forEach(name => { if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]; }));
   delete process.env.DEMO_PUBLISH_CREDENTIALS;
   let result = await h.request('/api/demo/config');
   assert.ok(result.body.accounts.every(account => !('password' in account)));
   process.env.DEMO_PUBLISH_CREDENTIALS = 'true';
-  process.env.DEMO_STUDENT_PASSWORD = h.password; process.env.DEMO_ADMIN_PASSWORD = h.password;
+  process.env.DEMO_STUDENT_PASSWORD = h.password; process.env.DEMO_STUDENT2_PASSWORD = h.password; process.env.DEMO_ADMIN_PASSWORD = h.password;
   result = await h.request('/api/demo/config');
   assert.equal(result.status, 200);
-  assert.equal(result.body.accounts.length, 2);
+  assert.equal(result.body.accounts.length, 3);
   assert.ok(result.body.accounts.every(account => account.password === h.password));
   assert.ok(!JSON.stringify(result.body).includes(h.config.secret));
   process.env.DEMO_ADMIN_PASSWORD = 'incorrect';
@@ -88,6 +88,15 @@ test('expired, revoked, tampered, wrong-key, and downgraded demo sessions fail',
   assert.equal((await h.request('/api/auth/me', { cookie: valid })).status, 401);
 });
 
+test('both demo students must retain their own record links', async t => {
+  const h = await harness(t);
+  const first = h.state.find(u => u.id === identities.student.id);
+  const second = h.state.find(u => u.id === identities.student2.id);
+  second.studentRecord = first.studentRecord;
+  assert.equal((await h.login('student2')).status, 401);
+  assert.equal((await h.login('student')).status, 200);
+});
+
 test('normal authentication still requires a single-use emailed code, with demo enabled or disabled', async t => {
   const h = await harness(t);
   for (const enabled of [true, false]) {
@@ -97,6 +106,7 @@ test('normal authentication still requires a single-use emailed code, with demo 
     assert.equal(login.status, 200);
     assert.equal(login.body.requiresVerification, true);
     assert.equal(login.cookie, undefined);
+    assert.ok(login.cookies.some(c=>c.startsWith('regular_verification=')));
     const code = h.calls.mail.at(-1)[1];
     assert.equal((await h.request('/api/auth/verify-code', { body: { email: regular.email, code: '000000' } })).status, 401);
     const verified = await h.request('/api/auth/verify-code', { body: { email: regular.email, code } });
@@ -109,7 +119,7 @@ test('normal authentication still requires a single-use emailed code, with demo 
 
 test('reserved accounts cannot use regular login, verification, or password recovery', async t => {
   const h = await harness(t);
-  for (const role of ['student', 'admin']) {
+  for (const role of ['student', 'student2', 'admin']) {
     const email = identities[role].email;
     assert.equal((await h.request('/api/auth/login', { body: { email, password: h.password } })).status, 401);
     assert.equal((await h.request('/api/auth/verify-code', { body: { email, code: '123456' } })).status, 401);

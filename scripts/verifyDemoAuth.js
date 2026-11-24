@@ -7,7 +7,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const dotenv = require('dotenv');
 const jwt = require('jsonwebtoken');
 const { readConfig } = require('../demo/config');
-const { identities, buildFixture } = require('../demo/fixture');
+const { identities, buildFixture, buildFixtures, passwordKey } = require('../demo/fixture');
 
 async function main() {
   if (process.argv.length !== 3 || process.argv[2] !== '--apply') throw new Error('Use --apply to allow temporary synthetic records and demo session revocation.');
@@ -36,7 +36,7 @@ async function main() {
     child = fork(path.join(__dirname, '../server.js'), [], {
       cwd: path.join(__dirname, '..'), stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: { ...process.env, DATABASE_URL: config.url, DIRECT_URL: config.url, DEMO_DATABASE_URL: config.url,
-        DEMO_ENABLED: String(enabled), DEMO_JWT_SECRET: demoSecret, JWT_SECRET: regularSecret,
+        DEMO_ENABLED: String(enabled), DEMO_PRESENTATION_ENABLED: 'false', DEMO_JWT_SECRET: demoSecret, JWT_SECRET: regularSecret,
         EMAIL_USER: '', EMAIL_PASS: '', NODE_ENV: 'production', PORT: '0', APP_BASE_URL: '', RUST_LOG: 'info' }
     });
     // Consume logs without exposing any accidental connection/error details.
@@ -55,7 +55,7 @@ async function main() {
         headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
         body: body ? JSON.stringify(body) : undefined
       });
-      return { status: response.status, headers: response.headers, cookie: response.headers.get('set-cookie')?.split(';')[0],
+      return { status: response.status, headers: response.headers, cookie:response.headers.getSetCookie().find(c=>c.startsWith('token=')&&!c.startsWith('token=;'))?.split(';')[0], cookies:response.headers.getSetCookie().map(c=>c.split(';')[0]),
         body: await response.json().catch(() => null) };
     };
   }
@@ -63,9 +63,9 @@ async function main() {
     const [db] = await prisma.$queryRaw`SELECT current_database() AS database`;
     assert.equal(db.database, 'mypaws_redo_demo');
     const beforeUsers = await prisma.user.findMany({ orderBy: { id: 'asc' } });
-    assert.equal(beforeUsers.length, 2);
+    assert.equal(beforeUsers.length, 3);
     let request = await start(true);
-    const login = role => request('/api/demo/login', { body: { email: identities[role].email, password: config.passwords[identities[role].role] } });
+    const login = async role => {const pending=await request('/api/demo/login',{body:{email:identities[role].email,password:config.passwords[passwordKey(identities[role])]}});if(pending.status!==200)return pending;return request('/api/demo/verify-code',{cookie:pending.cookies.find(c=>c.startsWith('demo_pending=')),body:{code:pending.body.demoCode}});};
     const student = await login('student'), admin = await login('admin');
     assert.equal(student.status, 200);
     assert.equal(admin.status, 200);
@@ -96,10 +96,10 @@ async function main() {
     inserted = true;
     const overview = await request('/api/admin/overview', { cookie: admin.cookie });
     assert.equal(overview.status, 200);
-    assert.deepEqual(overview.body.overview, { studentAccounts: 1, adminAccounts: 1, studentRecords: 1 });
+    assert.deepEqual(overview.body.overview, { studentAccounts: 2, adminAccounts: 1, studentRecords: 2 });
     const accounts = await request('/api/admin/accounts', { cookie: admin.cookie });
     assert.equal(accounts.status, 200);
-    assert.equal(accounts.body.accounts.length, 1);
+    assert.equal(accounts.body.accounts.length, 2);
     assert.equal(accounts.body.accounts[0].id, identities.student.id);
     assert.equal((await request(`/api/student/audit-details?auditId=${sentinelAudit}`, { cookie: student.cookie })).status, 404);
     for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
@@ -129,10 +129,10 @@ async function main() {
     request = await start(false);
     assert.equal((await request('/api/demo/login', { body: { email: identities.admin.email, password: config.passwords.ADMIN } })).status, 404);
     assert.equal((await request('/api/auth/me', { cookie: admin.cookie })).status, 401);
-    assert.equal(await prisma.user.count(), 2);
-    assert.equal(await prisma.studentRecord.count(), 1);
-    assert.equal(await prisma.degreeAudit.count(), 1);
-    assert.equal(await prisma.plannedCourse.count(), buildFixture().plan.courses.length);
+    assert.equal(await prisma.user.count(), 3);
+    assert.equal(await prisma.studentRecord.count(), 2);
+    assert.equal(await prisma.degreeAudit.count(), 2);
+    assert.equal(await prisma.plannedCourse.count(), buildFixtures().reduce((n, f) => n + f.plan.courses.length, 0));
     console.log('PASS: full-server demo student/admin login, secure cookies, all student APIs, admin isolation with fictional sentinels, denied mutations, expired/revoked/downgraded sessions, logout, and disabled mode.');
     console.log('No regular email credentials used. Sentinels removed; only demo student session version advanced.');
   } finally {

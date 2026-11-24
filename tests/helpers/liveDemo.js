@@ -18,11 +18,13 @@ async function liveDemo(t) {
     throw new Error('Local browser tests require the approved local demo database.');
   }
   const secret = randomBytes(32).toString('hex');
-  const child = fork(path.join(__dirname, '../../server.js'), [], {
+  const entry = process.env.DEMO_TEST_RELEASE === 'true'
+    ? '../../dist/demo-release/server.js' : '../../server.js';
+  const child = fork(path.join(__dirname, entry), [], {
     cwd: path.join(__dirname, '../..'), stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: { ...process.env, ...env, DATABASE_URL: config.url, DIRECT_URL: config.url, DEMO_ENABLED: 'true',
       DEMO_PUBLISH_CREDENTIALS: 'true', DEMO_JWT_SECRET: secret, JWT_SECRET: randomBytes(32).toString('hex'),
-      EMAIL_USER: '', EMAIL_PASS: '', NODE_ENV: 'development', APP_BASE_URL: '', CLIENT_ORIGIN: '', PORT: '0', RUST_LOG: 'info' }
+      DEMO_PRESENTATION_ENABLED:'false', DEMO_PRESENTATION_ACCESS_KEY:'', DEMO_PRESENTATION_EMAIL:'', EMAIL_USER: '', EMAIL_PASS: '', NODE_ENV: 'development', APP_BASE_URL: '', CLIENT_ORIGIN: '', PORT: '0', RUST_LOG: 'info' }
   });
   child.stdout.on('data', () => {}); child.stderr.on('data', () => {});
   t.after(async () => {

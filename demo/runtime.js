@@ -1,5 +1,5 @@
 const { readConfig } = require('./config');
-const { identities, buildFixture } = require('./fixture');
+const { identities, buildFixtures } = require('./fixture');
 
 function getDemoRuntime(env = process.env) {
   if (env.DEMO_ENABLED !== 'true') return null;
@@ -38,8 +38,8 @@ function isDemoIdentity(user) {
 function matchesDemoUser(user) {
   const identity = Object.values(identities).find(identity => identity.id === user?.id);
   if (!identity || user.email !== identity.email || user.role !== identity.role) return false;
-  const fixture = buildFixture();
-  if (identity.role === 'STUDENT') return user.studentRecord?.id === fixture.student.id &&
+  const fixture = buildFixtures().find(f => f.student.userId === user.id);
+  if (identity.role === 'STUDENT') return !!fixture && user.studentRecord?.id === fixture.student.id &&
     user.studentRecord.studentNumber === fixture.student.studentNumber;
   return !user.studentRecord;
 }
@@ -50,7 +50,7 @@ async function assertDemoDatabase(prisma) {
     throw new Error('Demo application connected to an unexpected database or schema.');
   }
   const { assertOwnership } = require('./setup');
-  await assertOwnership(prisma, buildFixture());
+  await assertOwnership(prisma, buildFixtures());
   for (const identity of Object.values(identities)) {
     const user = await prisma.user.findUnique({ where: { id: identity.id }, include: { studentRecord: true } });
     if (!matchesDemoUser(user)) throw new Error('Demo accounts are missing or have unexpected ownership.');

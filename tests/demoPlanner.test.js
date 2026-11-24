@@ -21,21 +21,21 @@ function browser() {
 
 test('browser plans support create, edit, delete, reset and isolation without database writes', async () => {
   const a = browser(), b = browser();
-  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 11);
+  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 1);
   const body = JSON.stringify({ courseCode: 'demo 1234', term: 'Fall', year: 2028, notes: 'Synthetic note' });
   await a.planner.request('/api/mycaps/courses', { method: 'POST', body });
   let courses = (await a.planner.request('/api/mycaps')).plan.courses;
-  assert.equal(courses.length, 12);
-  assert.equal((await b.planner.request('/api/mycaps')).plan.courses.length, 11);
+  assert.equal(courses.length, 2);
+  assert.equal((await b.planner.request('/api/mycaps')).plan.courses.length, 1);
   await assert.rejects(a.planner.request('/api/mycaps/courses', { method: 'POST', body }), /already planned/);
   const id = courses.find(c => c.courseCode === 'DEMO 1234').id;
   await a.planner.request(`/api/mycaps/courses/${id}`, { method: 'PUT', body: body.replace('Fall', 'Spring') });
   assert.equal((await a.planner.request('/api/mycaps')).plan.courses.find(c => c.id === id).term, 'Spring');
   await a.planner.request(`/api/mycaps/courses/${id}`, { method: 'DELETE' });
-  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 11);
+  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 1);
   await a.planner.request('/api/mycaps/courses', { method: 'POST', body });
   await a.planner.reset();
-  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 11);
+  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length, 1);
 });
 
 test('planner refuses invalid input and expired sessions; regular accounts retain server APIs', async () => {
@@ -55,4 +55,18 @@ test('server rejects direct demo MyCAPS mutations independently of the browser',
     assert.equal((await h.request('/api/mycaps/courses/another-users-course', { cookie, method })).status, 403);
   }
   assert.equal(h.calls.updates, 0);
+});
+
+test('bulk suggestions add courses atomically, deduplicate across semesters, and preserve browser isolation',async()=>{
+  const a=browser(),b=browser(),initial=(await a.planner.request('/api/mycaps')).plan.courses.length;
+  const courses=[{courseCode:'CSE 5010',courseTitle:'Theory of Computation',term:'Fall',year:2027},
+    {courseCode:'CSE 4310',term:'Spring',year:2027}];
+  assert.equal((await a.planner.addCourses([courses[0]])).added,1);
+  assert.equal((await a.planner.addCourses(courses)).added,1);
+  assert.equal((await a.planner.addCourses([{...courses[0],courseCode:'CSE5010',year:2028}])).added,0);
+  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length,initial+2);
+  assert.equal((await b.planner.request('/api/mycaps')).plan.courses.length,initial);
+  await assert.rejects(a.planner.addCourses([{courseCode:'CSE 4100',term:'Fall',year:2027},{courseCode:'<script>'}]));
+  assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length,initial+2);
+  await a.planner.reset();assert.equal((await a.planner.request('/api/mycaps')).plan.courses.length,initial);
 });

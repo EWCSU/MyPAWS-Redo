@@ -46,3 +46,47 @@ main.portal-page { max-width:1100px; margin:36px auto; padding:0 24px; }
 @media (max-width:850px) { [data-student-header] nav { order:3; flex-basis:100%; } .portal-account { margin-left:auto; } }
 @media (max-width:480px) { header[data-student-header] { padding:12px 16px; gap:10px; } .portal-account { margin-left:0; } [data-student-header] nav { gap:0 12px; } main.portal-page { padding:0 16px; } .portal-card { padding:18px; } }
 @media print { [data-student-header], .portal-status, .portal-tools, #planForm, #planForm + p, .edit-course, .remove-course { display:none !important; } body { background:white; } main { max-width:none !important; margin:0 !important; } .card, .term-card { break-inside:avoid; box-shadow:none; } .portal-legend { position:static; } }
+
+.status.exempt { background:#e8edf3; color:#46566a; }
+.chart-exempt { background:#a0acbb; }
+
+.suggested-link { display:inline-block; font-weight:600; padding:8px 0; }
+.suggested-semester { margin:24px 0; border-top:1px solid #dbe3ef; padding-top:8px; }
+.table-wrap { overflow-x:auto; }
+.suggested-semester table { border-collapse:collapse; width:100%; text-align:left; margin-bottom:12px; }
+.suggested-semester th,.suggested-semester td { border-bottom:1px solid #e2e8f0; padding:12px 8px; vertical-align:top; }
+.suggested-semester select { display:block; max-width:100%; margin-top:8px; }
+.suggested-semester td:first-child { min-width:180px; }
+.suggested-semester td button { white-space:nowrap; }
+.suggested-semester button,#addSuggestedPlan,#previewPlan { border:1px solid #1f5fa8; border-radius:6px; background:#fff; color:#174e8d; padding:9px 14px; cursor:pointer; }
+#addSuggestedPlan { background:#1f5fa8; color:#fff; }
+button:focus-visible,select:focus-visible { outline:3px solid #90b9eb; outline-offset:2px; }
+@media(max-width:600px) { .suggested-semester td,.suggested-semester th { padding:8px 5px; } }
+@media(max-width:600px) {
+  .suggested-semester table,.suggested-semester tbody,.suggested-semester tr,.suggested-semester td { display:block; }
+  .suggested-semester thead { display:none; }
+  .suggested-semester tr { border-bottom:1px solid #dbe3ef; padding:8px 0; }
+  .suggested-semester td { border:0; }
+  .suggested-semester td:first-child { min-width:0; }
+  .suggested-semester td:nth-child(2)::before { content:'Units: '; font-weight:600; }
+  .suggested-semester td:nth-child(3)::before { content:'Prerequisites: '; font-weight:600; }
+}
+
+.status.pending,.portal-legend .pending { background:#fff4dc; color:#79500a; }
+.requirement.pending { border-left:6px solid #a66b12 !important; background:#fffaf0 !important; }
+.status.planned { background:#eee7f6; color:#674298; }
+.requirement.planned { border-left:6px solid #7952b3; background:#faf7fd; }
+.chart-progress { background:#a66b12; } .chart-planned { background:#7952b3; }
+.chart-needed { background:#ae3d46; }
+.whatif-report h1 { color:#674298; } .whatif-report .report-header { border-left:6px solid #7952b3; background:#faf7fd; }
+.whatif-report #plannedCount,.planned-course-record strong { color:#674298; }
+.not-applicable { margin-top:28px; padding:12px 0; color:#53647a; }
+.term-card[data-season=Spring],.suggested-semester[data-season=Spring] { border-top:4px solid #298092; }
+.term-card[data-season=Fall],.suggested-semester[data-season=Fall] { border-top:4px solid #ae7137; }
+.term-card[data-season=Summer],.suggested-semester[data-season=Summer] { border-top:4px solid #b8a34c; }
+.term-card[data-season=Winter],.suggested-semester[data-season=Winter] { border-top:4px solid #64748b; }
+.planner-icon { display:inline-grid; place-items:center; min-width:44px; min-height:44px; padding:6px !important; background:#fff !important; border:1px solid #cbd5e1 !important; color:#46566a !important; margin:4px !important; }
+.planner-icon svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; }
+.planner-icon:hover { background:#eef2f7 !important; } .remove-course:hover { color:#9b2633 !important; }
+#resetDemoPlan { background:#fff; color:#53647a; border:1px solid #cbd5e1; padding:8px 12px; }
+.whatif-button { display:inline-block; background:#7952b3; color:#fff !important; padding:11px 16px; border-radius:6px; text-decoration:none; margin:10px 0; }

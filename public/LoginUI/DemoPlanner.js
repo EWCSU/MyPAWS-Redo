@@ -1,5 +1,5 @@
 (() => {
-  const key = 'mypaws-demo-plan-v1';
+  const key = 'mypaws-demo-plan-v3';
   async function account() {
     const initial = await window.pawsAccountSession;
     if (!initial) throw new Error('Unable to verify your account. Please sign in again.');
@@ -38,8 +38,23 @@
     return { courseCode, term, year: data.year, courseTitle: data.courseTitle?.trim() || null, notes: data.notes?.trim() || null };
   }
   window.demoPlanner = {
+    async addCourses(additions) {
+      const user=await account();
+      if(!user)throw new Error('Suggested planning is unavailable for this account.');
+      if(!Array.isArray(additions)||additions.length>100)throw new Error('Too many planned courses.');
+      const courses=await read(user),known=new Set(courses.map(c=>c.courseCode.replace(/\s/g,'')));
+      const accepted=[];
+      for(const input of additions) {
+        const data=validate(input),code=data.courseCode.replace(/\s/g,'');
+        if(known.has(code))continue;
+        known.add(code);accepted.push({id:crypto.randomUUID(),...data});
+      }
+      if(courses.length+accepted.length>100)throw new Error('Keep your plan within 100 courses.');
+      save(user,[...courses,...accepted]);
+      return {added:accepted.length};
+    },
     async request(url, options = {}) {
-      if (!/^\/api\/mycaps(?:\/|$)/.test(url)) return null;
+      if (!/^\/api\/mycaps(?:\/|$)/.test(url) || ['/api/mycaps/preview','/api/mycaps/suggested-plan'].includes(url)) return null;
       const user = await account();
       if (!user) return null;
       const courses = await read(user);
@@ -53,7 +68,7 @@
       } else if (['POST', 'PUT'].includes(method)) {
         const data = validate(JSON.parse(options.body));
         if (method === 'PUT' && index < 0) throw new Error('Planned course not found.');
-        if (courses.some(c => c.id !== id && c.courseCode === data.courseCode && c.term === data.term && c.year === data.year)) throw new Error('This course is already planned for that semester.');
+        if (courses.some(c => c.id !== id && c.courseCode.replace(/\s/g,'') === data.courseCode.replace(/\s/g,''))) throw new Error('This course is already planned.');
         if (method === 'POST') courses.push({ id: crypto.randomUUID(), ...data });
         else courses[index] = { id, ...data };
       } else throw new Error('Unsupported demo planner action.');

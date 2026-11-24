@@ -8,13 +8,16 @@
     "dev": "nodemon server.js",
     "demo:setup": "node scripts/setupDemo.js",
     "demo:reset": "node scripts/resetDemo.js",
-    "test": "node --test tests/auditLogic.test.js tests/auditGpa.test.js tests/auditReview.test.js tests/studentAudits.test.js tests/demoFixture.test.js tests/demoSetup.test.js tests/demoAuth.test.js tests/demoAdmin.test.js tests/demoPlanner.test.js",
+    "test": "node --test tests/auditLogic.test.js tests/auditGpa.test.js tests/auditReview.test.js tests/studentAudits.test.js tests/demoFixture.test.js tests/demoSetup.test.js tests/demoAuth.test.js tests/demoAdmin.test.js tests/demoPlanner.test.js tests/academic.test.js tests/academicApi.test.js tests/academicUpdate.test.js tests/suggestedPlan.test.js tests/whatIf.test.js tests/demoVerification.test.js",
     "test:demo": "node --test tests/demoFixture.test.js tests/demoSetup.test.js tests/demoAuth.test.js tests/demoAdmin.test.js tests/demoPlanner.test.js",
-    "test:demo:browser": "node --test tests/demoBrowser.test.js",
+    "test:demo:browser": "node --test tests/demoBrowser.test.js tests/suggestedPlanBrowser.test.js tests/presentationBrowser.test.js",
     "demo:package": "node scripts/packageDemo.js",
     "demo:start:hosted": "node scripts/startDemoDeployment.js",
     "demo:verify:db": "node scripts/verifyDemoDatabase.js --apply",
-    "demo:verify:auth": "node scripts/verifyDemoAuth.js --apply"
+    "demo:verify:auth": "node scripts/verifyDemoAuth.js --apply",
+    "demo:academics:inspect": "node scripts/updateDemoAcademics.js",
+    "demo:academics:update": "node scripts/updateDemoAcademics.js --apply",
+    "demo:start:local": "node scripts/startLocalDemo.js"
   },
   "repository": {
     "type": "git",

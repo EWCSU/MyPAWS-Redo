@@ -3,7 +3,11 @@ const express = require("express");
 const { PrismaClient } = require("@prisma/client");
 const requireAuth = require("../middleware/requireAuth");
 const { restrictDemoAdmin } = require('../middleware/demoPolicy');
-const { identities, buildFixture } = require('../demo/fixture');
+const { identities, buildFixtures } = require('../demo/fixture');
+const demoStudents = () => ({ OR: buildFixtures().map(f => ({
+    ...Object.values(identities).find(u => u.id === f.student.userId),
+    studentRecord: { is: { id: f.student.id, studentNumber: f.student.studentNumber } }
+})) });
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -49,15 +53,14 @@ router.get("/overview", async (req, res) => {
         const [students, admins, studentRecords] =
             await Promise.all([
                 prisma.user.count({
-                    where: { role: "STUDENT", ...(req.demoSession ? identities.student : {}) }
+                    where: { role: "STUDENT", ...(req.demoSession ? demoStudents() : {}) }
                 }),
                 prisma.user.count({
                     where: { role: "ADMIN", ...(req.demoSession ? identities.admin : {}) }
                 }),
-                prisma.studentRecord.count(req.demoSession ? { where: {
-                    id: buildFixture().student.id, userId: identities.student.id,
-                    studentNumber: buildFixture().student.studentNumber
-                } } : undefined)
+                prisma.studentRecord.count(req.demoSession ? { where: { OR: buildFixtures().map(f => ({
+                    id: f.student.id, userId: f.student.userId, studentNumber: f.student.studentNumber
+                })) } } : undefined)
             ]);
 
         res.set("Cache-Control", "no-store");
@@ -87,9 +90,7 @@ router.get("/accounts", async (req, res) => {
         const users = await prisma.user.findMany({
             where: {
                 role: "STUDENT",
-                ...(req.demoSession ? { ...identities.student, studentRecord: { is: {
-                    id: buildFixture().student.id, studentNumber: buildFixture().student.studentNumber
-                } } } : {})
+                ...(req.demoSession ? demoStudents() : {})
             },
             select: {
                 id: true,

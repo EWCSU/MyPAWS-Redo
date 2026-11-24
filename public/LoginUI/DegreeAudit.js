@@ -1,5 +1,6 @@
 
 const $ = id => document.getElementById(id);
+let evaluatedProgress = null;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -32,7 +33,8 @@ function statusText(code) {
   const labels = {
     C: "Completed",
     I: "In Progress",
-    N: "Needs attention"
+    N: "Needs attention",
+    E: "Exempt"
   };
 
   if (labels[status]) {
@@ -48,6 +50,8 @@ function statusClass(code) {
   const status = String(code ?? "").trim().toUpperCase();
 
   switch (status) {
+    case "E":
+      return "exempt";
     case "C":
       return "satisfied";
     case "N":
@@ -67,7 +71,7 @@ function createCourse(course) {
     "strong",
     "",
     course.courseCode +
-      (course.courseTitle ? " — " + course.courseTitle : "")
+      (course.courseTitle ? ": " + course.courseTitle : "")
   );
 
   const info = element("div", "muted");
@@ -77,7 +81,9 @@ function createCourse(course) {
 const grade = String(course.grade ?? "").trim().toUpperCase();
 const progressCode = String(course.inProgressCode ?? "").trim().toUpperCase();
 
-if (grade === "RG" && progressCode === "I") {
+if (grade === "PL") {
+  parts.push("Status: Planned: conditional projection only");
+} else if (grade === "RG" && progressCode === "I") {
   parts.push("Status: In Progress");
 } else if (grade === "RG" || progressCode === "I") {
   parts.push("Status: Needs Verification");
@@ -170,10 +176,14 @@ function createRequirement(req) {
   details.appendChild(summary);
 
   for (const reason of req.reasons || []) details.appendChild(element("p", "", reason));
-  if (req.academic && req.status !== "completed") {
+  if (req.academic && !["completed", "exempt"].includes(req.status)) {
     const link = element("a", "", "See remaining requirements and course options");
     link.href = "RemainingRequirements.html#requirement-" + encodeURIComponent(req.sourceRtabx);
     details.appendChild(link);
+  }
+  if (req.measure) {
+    for (const course of req.courses || []) details.appendChild(createCourse(course));
+    return details;
   }
   const subs = (req.subrequirements || []).filter(sub => !sub.hiddenInSource);
 
@@ -250,6 +260,7 @@ function renderRequirementSummary(requirements) {
     C: 0,
     I: 0,
     N: 0,
+    E: 0,
     other: 0
   };
 
@@ -260,7 +271,7 @@ function renderRequirementSummary(requirements) {
 
     if (status === "C" ||
         status === "I" ||
-        status === "N") {
+        status === "N" || status === "E") {
       counts[status]++;
     } else {
       counts.other++;
@@ -271,6 +282,8 @@ function renderRequirementSummary(requirements) {
   $("pendingCount").textContent = counts.I;
   $("notSatisfiedCount").textContent = counts.N;
   $("unverifiedCount").textContent = counts.other;
+  $('exemptCount').textContent = counts.E;
+  $('exemptCount').parentElement.hidden = counts.E === 0;
   $("unverifiedCount").parentElement.hidden = counts.other === 0;
 
   $("summaryNote").textContent = counts.N === 0 && counts.other === 0
@@ -284,11 +297,17 @@ function renderRequirementSummary(requirements) {
 
 async function loadDegreeAudit() {
   try {
+    const params = new URLSearchParams(location.search);
+    const account = await window.pawsAccountSession;
+    const recompute = account?.demo && (params.get('reevaluate') === '1' || params.get('whatIf') === '1');
+    const includePlanned = recompute && (params.get('includePlanned') === '1' || params.get('whatIf') === '1');
+    const plan = includePlanned ? await window.demoPlanner.request('/api/mycaps') : null;
     const response = await fetch(
-      "/api/student/audit-details" + (new URLSearchParams(location.search).has("auditId") ? "?auditId=" + encodeURIComponent(new URLSearchParams(location.search).get("auditId")) : ""),
+      (recompute ? '/api/student/run-audit' : '/api/student/audit-details') + (params.has('auditId') ? '?auditId=' + encodeURIComponent(params.get('auditId')) : ''),
       {
         credentials: "same-origin",
-        cache: "no-store"
+        cache: "no-store",
+        ...(recompute ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includePlanned,plans:plan?.plan.courses || []})} : {})
       }
     );
 
@@ -299,11 +318,20 @@ async function loadDegreeAudit() {
     }
 
     if (!response.ok) {
-      throw new Error("Unable to retrieve degree audit.");
+      const problem=await response.json().catch(()=>({}));
+      throw new Error(problem.error?.includes('after')?'Choose a future semester for each planned course.':problem.error?.includes('catalog')?'A planned course is not in the course list. Update your MyCAPS plan.':'Unable to retrieve the audit. Review your plan and try again.');
     }
 
     const data = await response.json();
     const audit = data.audit;
+    if (audit.ruleset && window.auditReport) { window.auditReport.render(audit); return; }
+    evaluatedProgress = audit.progress || null;
+    if (audit.ruleset) {
+      $('academicDetails').open = true;
+      renderAcademicDetails(evaluatedProgress);
+      $('academicDetails').dataset.loaded = 'true';
+      $('academicDetails').querySelector('.muted').textContent = 'Projected units assume successful completion of enrolled and planned courses.';
+    }
 
     $("programTitle").textContent =
       audit.programTitle || "Degree Audit";
@@ -311,6 +339,10 @@ async function loadDegreeAudit() {
     $("auditDate").textContent =
       "Imported audit dated: " + formatDate(audit.runDate) +
       ". Later registrations, waivers, substitutions, and program changes are not reflected until a newer audit is imported.";
+    if (audit.ruleset) {
+      const term = {1:'Winter',2:'Spring',3:'Summer',4:'Fall'}[audit.scenarioTerm.slice(-1)];
+      $('auditDate').textContent = `As of ${term} ${audit.scenarioTerm.slice(0,4)} · ${audit.includePlanned ? 'Includes planned courses' : 'Current academic record'}`;
+    }
 
     if (audit.presentationVersion !== 2) {
       throw new Error("The server is running an older audit version. Restart the application server to load the updated audit.");
@@ -384,17 +416,17 @@ for (const [groupName, items] of groups) {
 
   container.appendChild(heading);
   const progress = element("div", "section-progress");
-  for (const [code, label] of [["C", "completed"], ["I", "in progress"], ["N", "need attention"]]) {
+  for (const [code, label] of [["C", "completed"], ["I", "in progress"], ["N", "need attention"], ['E','exempt']]) {
     progress.appendChild(element("span", "", items.filter(item => item.satisfiedCode === code).length + " " + label));
   }
   container.appendChild(progress);
   const chart = element('div', 'section-chart');
   chart.setAttribute('role', 'img');
-  const reviewCount = items.filter(item => !['C','I','N'].includes(item.satisfiedCode)).length;
+  const reviewCount = items.filter(item => !['C','I','N','E'].includes(item.satisfiedCode)).length;
   if (reviewCount) progress.appendChild(element('span', '', reviewCount + ' need advisor review'));
   chart.setAttribute('aria-label', groupName + ': ' + [...progress.children].map(node => node.textContent).join(', ') + '. Counts of requirement sections, not percentage of degree completed.');
-  for (const [code, className] of [['C','chart-complete'], ['I','chart-progress'], ['N','chart-needed'], ['other','chart-review']]) {
-    const count = items.filter(item => code === 'other' ? !['C','I','N'].includes(item.satisfiedCode) : item.satisfiedCode === code).length;
+  for (const [code, className] of [['C','chart-complete'], ['I','chart-progress'], ['N','chart-needed'], ['E','chart-exempt'], ['other','chart-review']]) {
+    const count = items.filter(item => code === 'other' ? !['C','I','N','E'].includes(item.satisfiedCode) : item.satisfiedCode === code).length;
     if (!count) continue;
     const segment = element('span', className);
     segment.style.flexGrow = count;
@@ -423,3 +455,32 @@ for (const [groupName, items] of groups) {
 }
 
 loadDegreeAudit();
+
+document.getElementById('academicDetails').addEventListener('toggle', async function () {
+  if (!this.open || this.dataset.loaded) return;
+  try {
+    const response = await fetch('/api/student/academic-progress', { credentials: 'same-origin', cache: 'no-store' });
+    if ([401, 403].includes(response.status)) { location.replace('/LoginUI/Main.html'); return; }
+    if (!response.ok) throw new Error('Academic details unavailable.');
+    const { progress } = await response.json();
+    renderAcademicDetails(progress);
+    this.dataset.loaded = 'true';
+  } catch (error) { document.getElementById('academicDetailsValues').textContent = error.message; }
+});
+
+function renderAcademicDetails(progress) {
+  const list = document.getElementById('academicDetailsValues'); list.replaceChildren();
+  const fields = progress.earnedUnits !== undefined
+    ? [['cumulativeGPA','Overall GPA'],['csusbGPA','CSUSB GPA'],['majorGPA','Major GPA'],['requiredUnits','Required units'],
+       ['earnedUnits','Completed Units'],['inProgressUnits','Enrolled Units'],['plannedUnits','Planned Units'],
+       ['eligiblePlannedUnits','Eligible planned units'],['projectedUnits','Projected Total Units'],
+       ['actualRemainingUnits','Units Remaining'],['projectedRemainingUnits','Units Remaining After Your Plan'],
+       ['earnedMajorUnits','Earned major units'],['inProgressMajorUnits','Enrolled major units'],['projectedRemainingMajorUnits','Major Units Remaining After Your Plan']]
+    : [['csusbGPA','CSUSB GPA'],['majorGPA','Major GPA'],['requiredUnits','Required units'],['recordedUnits','Recorded units'],['remainingUnits','Units needed for cumulative total']];
+  for (const [key,label] of fields) {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); const value = progress[key];
+    dd.textContent = typeof value === 'number' ? (key.endsWith('GPA') ? value.toFixed(3) : String(value)) : 'Unavailable';
+    list.append(dt,dd);
+  }
+}

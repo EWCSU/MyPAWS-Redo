@@ -8,10 +8,10 @@ test('demo admin overview and list exclude unrelated synthetic sentinel accounts
   const admin = await h.login('admin');
   const overview = await h.request('/api/admin/overview', { cookie: admin.cookie });
   assert.equal(overview.status, 200);
-  assert.deepEqual(overview.body.overview, { studentAccounts: 1, adminAccounts: 1, studentRecords: 1 });
+  assert.deepEqual(overview.body.overview, { studentAccounts: 2, adminAccounts: 1, studentRecords: 2 });
   const accounts = await h.request('/api/admin/accounts', { cookie: admin.cookie });
   assert.equal(accounts.status, 200);
-  assert.equal(accounts.body.totalAccounts, 1);
+  assert.equal(accounts.body.totalAccounts, 2);
   assert.equal(accounts.body.accounts[0].email, identities.student.email);
   assert.ok(!JSON.stringify(accounts.body).includes('regular@fictional.invalid'));
 });

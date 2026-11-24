@@ -44,12 +44,13 @@ UNION ALL SELECT 'role' FROM pg_roles WHERE rolname = '${role}';`);
   }
   const password = randomBytes(32).toString('hex');
   const studentPassword = `Student9${randomBytes(20).toString('hex')}`;
+  const secondStudentPassword = 'Earlier9' + randomBytes(20).toString('hex');
   const adminPassword = `Admin9${randomBytes(20).toString('hex')}`;
-  secrets.push(password, studentPassword, adminPassword);
+  secrets.push(password, studentPassword, secondStudentPassword, adminPassword);
   const url = `postgresql://${role}:${password}@localhost:5432/${DATABASE_NAME}?schema=public`;
   // Preserve credentials before writing to PostgreSQL so partial provisioning can
   // be recovered without resetting a role. This file is ignored by .gitignore.
-  fs.writeFileSync(credentialsFile, `# Local demo secrets. Do not commit or publish.\nDEMO_DATABASE_URL="${url}"\nDEMO_STUDENT_PASSWORD="${studentPassword}"\nDEMO_ADMIN_PASSWORD="${adminPassword}"\nDEMO_DATABASE_WRITE_APPROVED="${DATABASE_NAME}"\n`, { flag: 'wx', mode: 0o600 });
+  fs.writeFileSync(credentialsFile, `# Local demo secrets. Do not commit or publish.\nDEMO_DATABASE_URL="${url}"\nDEMO_STUDENT_PASSWORD="${studentPassword}"\nDEMO_STUDENT2_PASSWORD="${secondStudentPassword}"\nDEMO_ADMIN_PASSWORD="${adminPassword}"\nDEMO_DATABASE_WRITE_APPROVED="${DATABASE_NAME}"\n`, { flag: 'wx', mode: 0o600 });
   query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;`);
   query(`CREATE DATABASE ${DATABASE_NAME} OWNER ${role};`);
   // Only the new demo database is changed. No solo grants or ACLs are modified.

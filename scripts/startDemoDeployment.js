@@ -21,7 +21,8 @@ async function main() {
   const prisma = new PrismaClient({ datasources: { db: { url: config.url } } });
   try {
     const { setupDemo } = require('../demo/setup');
-    await setupDemo(prisma, { ...config, approved: process.env.DEMO_DATABASE_WRITE_APPROVED });
+    await setupDemo(prisma, { ...config, approved: process.env.DEMO_DATABASE_WRITE_APPROVED },
+      { upgrade: process.env.DEMO_DATA_UPGRADE_APPROVED === 'v2' });
   } finally { await prisma.$disconnect(); }
   console.log('Demo migrations and idempotent setup completed.');
   await require('../server').startServer();
