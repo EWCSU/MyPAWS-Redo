@@ -57,13 +57,13 @@ Check each command's exit status before continuing. The last academic inspection
 
 The Windows-only `scripts/provisionDemo.js` is a separate operator helper for an already-configured solo workspace. It reads existing administrator configuration, connects to the maintenance database, and creates only an absent demo role/database. It is not necessary for the manual fresh-install procedure above and must never be run over an existing demo environment.
 
-## Safety and maintenance
+## Safety and Maintenance
 
-- Demo records are entirely fictional. Keep real student exports, reviews, backups, and credentials private.
-- Do not use `demo:reset` on V3; it is a historical reset path and is not an upgrade or credential-rotation procedure.
-- Personal MyCAPS plans start empty and stay in student-bound browser-session storage. Shared PostgreSQL records are not edited by visitors.
-- Demo admin access is server-enforced read-only and limited to the synthetic accounts.
-- Public demo codes are visible challenges, not proof of inbox ownership. Regular accounts retain actual email verification.
-- Local and hosted database updates need different target checks. Follow the [maintenance safeguards](../docs/final-release.md) for a separately approved remote operation.
+- All demo student records are fictional. Keep actual student records, backups, and credentials private.
+- Do not reset an existing database to update the application.
+- Personal MyCAPS plans are stored within the student's browser session and do not change database records.
+- The demo administrator has read-only access to student information.
+- Demo verification codes are displayed on screen. Regular accounts use email verification.
+- Local and hosted databases require different configurations. See the [Deployment Guide](../docs/deployment-guide.md) before making any database changes. Do not use `demo:reset` on the current V3 database.
 
-See [testing and verified results](../README.md#testing-and-verified-release), [verification configuration](../docs/verification-and-presentation.md), and [Render deployment](../docs/demo-deployment.md).
+For more information, see the [User Guide](../docs/user-guide.md), [Project Documentation](../docs/project-documentation.md), and [Deployment Guide](../docs/deployment-guide.md).
