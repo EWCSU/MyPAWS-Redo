@@ -96,8 +96,8 @@ The main academic evaluation and planning logic is located in the `academic/` di
 Clone the repository:
 
 ```powershell
-git clone https://github.com/Stjarnaluzka/mypaws-redo-solo.git
-cd mypaws-redo-solo
+git clone https://github.com/EWCSU/MyPAWS-Redo.git
+cd MyPAWS-Redo
 git switch feature/demo-environment
 ```
 
