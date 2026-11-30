@@ -165,17 +165,14 @@ The current application is hosted using Render's free services. The database is 
 
 Additional information about the application can be found in the following documents:
 
-- [Demo Access](docs/demo-access.md)
-- [Academic Evaluation Logic](docs/csci-local-implementation.md)
-- [Academic Planning and What-If Audits](docs/final-usability-what-if.md)
-- [Authentication and Verification](docs/verification-and-presentation.md)
-- [Deployment Guide](docs/demo-deployment.md)
-- [Release Documentation](docs/final-release.md)
+- [User Guide](docs/user-guide.md)
+- [Project Documentation](docs/project-documentation.md)
+- [Deployment Guide](docs/deployment-guide.md)
 
 ## References and Attribution
 
 - [CSUSB Computer Science Degree Requirements](https://catalog.csusb.edu/colleges-schools-departments/natural-sciences/computer-science-engineering/computer-science-bs/)
-- [Academic Course References](docs/final-usability-what-if.md#academic-sources)
+[Academic Course References](docs/project-documentation.md#academic-sources)
 - [Original Team Repository](https://github.com/EWCSU/MyPAWS-Redo)
 
 The project retains its original repository history and applicable ISC license and dependency attribution.
