@@ -32,11 +32,15 @@ No account registration or installation is required to access the demo.
 
 ### Student Dashboard
 
-Provides students with an overview of their academic progress, overall GPA, completed requirements, and suggested next steps.
+Provides students with an overview of their academic progress, overall GPA, completed requirements, and suggested next steps. The dashboard also includes detailed progress summaries and visual charts to help students better understand their progress toward graduation.
 
 ### Degree Audit
 
 Evaluates a student's completed and currently enrolled coursework against their degree requirements. Students can view their progress and identify which requirements they still need to complete.
+
+### Degree Process
+
+Students can view a visual breakdown of their academic progress through charts and summaries. These help students distinguish between completed coursework, courses in progress, and remaining degree requirements. Progress is calculated using the student's academic records while avoiding duplicate coursework and unit counts.
 
 ### Remaining Requirements
 
@@ -126,7 +130,7 @@ Environment files, database credentials, and authentication secrets should remai
 
 Testing was performed throughout development to verify the functionality of the application and identify potential issues.
 
-The finalized application passed 92 regression tests in the prepared local testing environment. Browser testing was also completed locally and on the deployed application.
+The finalized application passed 105 regression tests, four Chrome browser test suites, and additional PostgreSQL compatibility tests. Testing was completed locally, and the application was also reviewed after deployment.
 
 Testing covered:
 
@@ -140,6 +144,8 @@ Testing covered:
 - Student data isolation
 - Administrator access restrictions
 - Session management and logout
+- Academic progress summaries
+- PostgreSQL database compatibility
 
 The following commands can be used to run tests and validate the demo package:
 
