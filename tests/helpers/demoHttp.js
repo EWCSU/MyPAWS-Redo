@@ -17,7 +17,7 @@ const password = `Synthetic9${randomBytes(16).toString('hex')}`;
 const hash = bcrypt.hash(password, 12);
 
 function load(relative, mocks) {
-  const file = path.join(__dirname, '../..', relative);
+  const file = path.join(process.env.INTEGRATION_RELEASE_ROOT || path.join(__dirname,'../..'), relative);
   const original = createRequire(file);
   const module = { exports: {} };
   vm.compileFunction(fs.readFileSync(file, 'utf8'), ['require', 'module', 'exports', '__dirname', '__filename'],
@@ -37,7 +37,13 @@ function matches(row, where = {}) {
   });
 }
 
-async function harness(t) {
+async function harness(t, {port=0,publishCredentials=false}={}) {
+  if(publishCredentials) {
+    const keys=['DEMO_PUBLISH_CREDENTIALS','DEMO_STUDENT_PASSWORD','DEMO_STUDENT2_PASSWORD','DEMO_ADMIN_PASSWORD'];
+    const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+    process.env.DEMO_PUBLISH_CREDENTIALS='true';for(const k of keys.slice(1))process.env[k]=password;
+    t.after(()=>{for(const k of keys)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];});
+  }
   const oldSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   t.after(() => { if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
@@ -82,9 +88,10 @@ async function harness(t) {
   app.use('/api/admin', load('routes/admin.js', mocks));
   app.use('/api/mycaps', load('routes/mycaps.js', mocks));
   app.use('/api/student', load('routes/student.js', mocks));
-  app.use(express.static(path.join(__dirname,'../../public')));
+  app.use('/api/progress', load('routes/progress.js', mocks));
+  app.use(express.static(path.join(process.env.INTEGRATION_RELEASE_ROOT || path.join(__dirname,'../..'),'public')));
   const server = await new Promise(resolve => {
-    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+    const listener = app.listen(port, '127.0.0.1', () => resolve(listener));
   });
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   async function request(url, { body, cookie, method = body ? 'POST' : 'GET', headers = {} } = {}) {

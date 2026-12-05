@@ -150,7 +150,7 @@
   function render(overview) {
     root.replaceChildren();
     root.appendChild(el("h2", "", "Degree Progress at a Glance"));
-    root.appendChild(el("p", "pc-note", (overview.program ? overview.program + " \u2014 " : "") + "figures come from your imported degree audit, not live records."));
+    root.appendChild(el("p", "pc-note", (overview.program ? overview.program + " \u2014 " : "") + "figures describe your standard degree audit. Planned coursework does not change earned units or GPA."));
 
     const { sections, units, courses, needed } = overview;
     const overall = overview.gpas.find(gpa => gpa.key === "overall");
@@ -180,12 +180,12 @@
     const unitsLeft = units.needed !== null ? units.needed : (haveUnits ? Math.max(units.required - units.recorded, 0) : 0);
     if (haveUnits) {
       const unitsCard = donutChart("Units toward graduation", [
-        { label: "Units recorded", value: units.recorded, color: COLORS.complete },
+        { label: units.recordedLabel || "Units recorded", value: units.recorded, color: COLORS.complete },
         { label: "Units still needed", value: unitsLeft, color: COLORS.needed }
       ], `${units.recorded}/${units.required}`, "units recorded",
       `${units.recorded} of ${units.required} required units recorded`);
       unitsCard.appendChild(el("p", "pc-note",
-        `Recorded units can include in-progress work. In-progress units found in your coursework: ${units.inProgress}.`));
+        units.note || `Recorded units can include in-progress work. In-progress units found in your coursework: ${units.inProgress}.`));
       grid.appendChild(unitsCard);
     } else {
       const unitsCard = card("Units toward graduation");

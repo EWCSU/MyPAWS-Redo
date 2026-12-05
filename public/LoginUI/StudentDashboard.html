@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="Dashboard.css">
   <script src="StudentShell.js" defer></script>
   <script src="StudentDashboard.js" defer></script>
+  <link rel="stylesheet" href="ProgressCharts.css">
+  <script src="ProgressCharts.js" defer></script>
 </head>
 <body>
   <header data-student-header></header>
@@ -34,6 +36,7 @@
       <p id="nextSteps">Review your remaining requirements and plan your next semester.</p>
       <a class="suggested-link" href="MyCAPS.html#suggestedPlan">View Suggested Graduation Plan →</a>
     </section>
+    <details class="dashboard-card"><summary>Detailed progress charts</summary><div id="progressCharts" aria-live="polite"></div></details>
     <nav class="dashboard-links" aria-label="Academic pages">
       <a href="DegreeAudit.html">Degree Audit <span aria-hidden="true">→</span></a>
       <a href="RemainingRequirements.html">Remaining Requirements <span aria-hidden="true">→</span></a>

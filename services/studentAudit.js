@@ -60,4 +60,4 @@ function plannerRoutes(req,res,next) {
     return res.json({audit:present(result,fixture.audit.id),progress:progress(result)});
   }catch(error){return res.status(400).json({error:error.message});}
 }
-module.exports={studentRoutes,plannerRoutes};
+module.exports={studentRoutes,plannerRoutes,context};

@@ -296,16 +296,19 @@ router.get("/academic-progress", async (req, res) => {
             });
         }
 
-        const audit = await prisma.degreeAudit.findFirst({
+        const rawAudit = await prisma.degreeAudit.findFirst({
             where: {
                 studentRecordId: user.studentRecord.id
             },
             orderBy: { runDate: "desc" },
             select: {
+                sourceAuditSequence: true,
+                programCode: true,
                 programTitle: true,
                 runDate: true,
                 requirements: {
                     select: {
+                        satisfiedCode: true,
                         sourceRtabx: true,
 			sourceName: true,
                         sourceData: true
@@ -314,12 +317,13 @@ router.get("/academic-progress", async (req, res) => {
             }
         });
 
-        if (!audit) {
+        if (!rawAudit) {
             return res.status(404).json({
                 error: "No degree audit found."
             });
         }
 
+        const audit = require("../utils/auditReview").applyAuditReview(rawAudit);
         const cumulative = audit.requirements.find(req =>
             String(req.sourceData?.CATEGORY ?? "")
                 .trim()

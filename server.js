@@ -46,6 +46,7 @@ app.post('/api/auth/register', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/demo', require('./routes/demo'));
 app.use("/api/student", studentRoutes);
+app.use("/api/progress", require("./routes/progress"));
 app.use("/api/mycaps", mycapsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use(express.static('public'));
